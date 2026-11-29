@@ -1,21 +1,23 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hobart Property Intelligence Report</title>
+<title>Safer Hobart Property Intelligence Report</title>
 
 <link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/light/main.css">
 <script src="https://js.arcgis.com/4.32/"></script>
 
 <style>
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 
 :root {
     --blue: #155B78;
     --dark-blue: #10465F;
-    --green: #4B876B;
+    --alert: #984B38;
+    --alert-bg: #F9EAE4;
+    --ok: #536B85;
+    --ok-bg: #EDF2F7;
     --light-blue: #EDF4F7;
     --border: #DCE6E9;
     --text: #263943;
@@ -75,13 +77,20 @@ body {
     object-fit: contain;
 }
 
-/* Repeating print logo */
-.print-page-logo {
-    display: none;
+.action-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
+.action-bar .button {
+    margin: 0;
+    padding: 10px 18px;
+    font-size: 13px;
 }
 
 .section {
-    margin-top: 28px;
+    margin-top: 20px;
     padding: 20px;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -95,12 +104,105 @@ body {
     padding-bottom: 10px;
 }
 
-.result {
+.intro-section {
     background: var(--light-blue);
-    padding: 14px;
-    border-radius: 6px;
-    margin-top: 8px;
+    border-left: 4px solid var(--blue);
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+.intro-content {
+    flex: 1;
+}
+
+.intro-content h2 {
+    border-bottom-color: var(--border);
+}
+
+.intro-content p {
+    margin: 0 0 10px;
+    font-size: 13px;
     line-height: 1.6;
+}
+
+.intro-content p:last-child {
+    margin-bottom: 0;
+}
+
+.intro-content a {
+    color: var(--blue);
+    font-weight: bold;
+    text-decoration: underline;
+}
+
+.intro-content a:hover {
+    color: var(--dark-blue);
+}
+
+.intro-image {
+    flex-shrink: 0;
+    width: 210px;
+}
+
+.intro-image img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: white;
+}
+
+.summary-banner {
+    background: var(--light-blue);
+    border-left: 4px solid var(--dark-blue);
+    padding: 14px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--dark-blue);
+    margin-bottom: 16px;
+}
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.hazard-card {
+    background: var(--ok-bg);
+    border-left: 4px solid var(--ok);
+    border-radius: 6px;
+    padding: 12px 14px;
+}
+
+.hazard-card.flagged {
+    background: var(--alert-bg);
+    border-left-color: var(--alert);
+}
+
+.hazard-card-title {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.hazard-card-status {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--ok);
+    margin-top: 4px;
+}
+
+.hazard-card.flagged .hazard-card-status {
+    color: var(--alert);
+}
+
+.hazard-card-detail {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
 }
 
 .label {
@@ -152,36 +254,32 @@ body {
     border-radius: 6px;
 }
 
-.map-legend {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 15px;
+.legend-box {
+    display: none;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: white;
+}
+
+.legend-box.visible {
+    display: block;
+}
+
+.legend-box-title {
     font-size: 11px;
-    color: #514A5C;
-}
-
-.legend-item {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-}
-
-.swatch {
-    width: 23px;
-    height: 14px;
-    flex-shrink: 0;
-    border: 1px solid #777;
-}
-
-.legend-heading {
-    grid-column: 1 / -1;
-    font-size: 12px;
     font-weight: bold;
     color: var(--blue);
-    margin-top: 5px;
-    padding-bottom: 7px;
-    border-bottom: 1px solid var(--border);
+    letter-spacing: .4px;
+    margin-bottom: 8px;
+}
+
+.legend-box .esri-legend {
+    width: 100%;
+    max-height: none;
+    background: transparent;
+    font-family: Arial, sans-serif;
 }
 
 .footer {
@@ -191,22 +289,55 @@ body {
     color: var(--muted);
     font-size: 10px;
     line-height: 1.6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
 }
 
-.landslide-record {
+.footer-logo {
     background: white;
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--green);
-    padding: 12px;
-    margin-top: 10px;
+    padding: 6px;
     border-radius: 6px;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
 }
 
-/* PRINT */
+.footer-logo img {
+    display: block;
+    width: 110px;
+    max-height: 55px;
+    object-fit: contain;
+}
+
+@media (max-width: 650px) {
+    .grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .intro-section {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .intro-image {
+        width: 100%;
+    }
+
+    .footer {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .report {
+        padding: 20px;
+    }
+}
+
 @media print {
     @page {
         size: A4;
-        margin: 22mm 12mm 12mm 12mm;
+        margin: 14mm 12mm 12mm 12mm;
     }
 
     body {
@@ -224,11 +355,16 @@ body {
         border-radius: 0;
     }
 
+    .action-bar,
     .button,
     .esri-ui,
-    #map,
-    .header-logo {
+    #map {
         display: none !important;
+    }
+
+    .header-logo,
+    .footer-logo {
+        display: block !important;
     }
 
     #printMapImage {
@@ -238,27 +374,15 @@ body {
         object-fit: contain;
     }
 
-    .print-page-logo {
+    .legend-box.visible {
         display: block !important;
-        position: fixed;
-        top: -17mm;
-        right: 0;
-        z-index: 9999;
-    }
-
-    .print-page-logo img {
-        width: 105px;
-        max-height: 42px;
-        object-fit: contain;
-    }
-
-    .map-legend {
-        display: grid !important;
-        break-inside: avoid;
     }
 
     .section,
-    .header {
+    .header,
+    .hazard-card,
+    .legend-box,
+    .footer {
         break-inside: avoid;
     }
 
@@ -272,23 +396,40 @@ body {
 
 <body>
 
-<!-- REPEATING PRINT LOGO -->
-<div class="print-page-logo">
-    <img src="City%20of%20Hobart%20logo%20-%20Colour.png"
-         alt="City of Hobart">
-</div>
-
 <div class="report">
 
     <div class="header">
         <div>
-            <h1>PROPERTY INTELLIGENCE REPORT</h1>
-            <p>CITY OF HOBART | PROPERTY ASSESSMENT</p>
+            <h1>Safer Hobart Property Intelligence Report</h1>
+            <p>CITY OF HOBART | MASTER PROPERTY HAZARD ASSESSMENT</p>
         </div>
 
         <div class="header-logo">
             <img src="City%20of%20Hobart%20logo%20-%20Colour.png"
                  alt="City of Hobart logo">
+        </div>
+    </div>
+
+    <div class="action-bar">
+        <button type="button" class="button" onclick="printReport()">
+            PRINT / SAVE AS PDF
+        </button>
+    </div>
+
+    <div class="section intro-section">
+        <div class="intro-content">
+            <h2>RESILIENT HOBART — STRONGER STREETS, SAFER HOMES</h2>
+            <p>
+                When severe weather, floods, or bushfires strike, the most resilient communities are the ones that prepared together beforehand. Do not wait for an emergency to figure out your plan.
+            </p>
+            <p>
+                <strong>Resilient Hobart</strong> empowers locals to be champions for a safer, more connected city—whether that is checking in with neighbours, preparing your property, or backing local initiatives. Take the next step today: <strong>Get Connected</strong>, <strong>Get Ready</strong>, and <strong>Get Active</strong>, and visit <a href="https://www.hobartcity.com.au/Services/Community-programs/Resilient-Hobart" target="_blank" rel="noopener noreferrer">Resilient Hobart — City of Hobart</a> for local programs, resources, and newsletter updates.
+            </p>
+        </div>
+
+        <div class="intro-image">
+            <img src="Resilient%20Hobart.png"
+                 alt="Resilient Hobart community program">
         </div>
     </div>
 
@@ -300,86 +441,74 @@ body {
 
         <div class="label">PROPERTY ADDRESS</div>
         <div class="value" id="address">Loading...</div>
-
-        <div class="label">CADASTRAL TYPE</div>
-        <div class="value" id="cadType">Loading...</div>
     </div>
 
     <div class="section">
-        <h2>02 — COASTAL EROSION</h2>
-        <div class="result" id="erosion">
-            Awaiting hazard assessment.
+        <h2>02 — HAZARD ASSESSMENT SUMMARY</h2>
+
+        <div class="summary-banner" id="summaryBanner">
+            Running spatial hazard assessment...
+        </div>
+
+        <div class="grid-2" id="hazardGrid">
+            <div class="hazard-card">
+                <div class="hazard-card-title">Bushfire Prone Area</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">Fire History</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">Coastal Erosion</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">Coastal Inundation</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">Sea Level Rise 2050 &amp; 2100</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">Historical Landslides</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
         </div>
     </div>
 
     <div class="section">
-        <h2>03 — HISTORICAL LANDSLIDES</h2>
-        <div class="result" id="landslides">
-            Awaiting landslide assessment.
-        </div>
-    </div>
-
-    <div class="section">
-        <h2>04 — PROPERTY LOCATION AND HAZARD MAP</h2>
+        <h2>03 — PROPERTY LOCATION AND HAZARD MAP</h2>
 
         <div id="map"></div>
 
         <img id="printMapImage" alt="Property hazard map">
 
-        <div class="map-legend" id="legend">
-            <div class="legend-heading">MAP LEGEND</div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:white;border:2px solid #155B78;"></span>
-                Selected property
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:transparent;border:1px solid #858585;"></span>
-                Surrounding cadastre
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:#C84238;"></span>
-                High hazard
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:#E07A38;"></span>
-                Medium-Active hazard
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:#E2B048;"></span>
-                Medium hazard
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:#7DA869;"></span>
-                Low hazard
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:rgba(255,127,127,.8);border:1px solid #A80000;"></span>
-                Recent / Active landslide
-            </div>
-
-            <div class="legend-item">
-                <span class="swatch" style="background:rgba(117,179,255,.8);border:1px solid #004DA8;"></span>
-                Activity Unknown landslide
-            </div>
+        <div id="legendBox" class="legend-box">
+            <div class="legend-box-title">ACTIVE LAYER LEGEND</div>
+            <div id="legendContainer"></div>
         </div>
     </div>
 
-    <button class="button" onclick="printReport()">
-        PRINT / SAVE AS PDF
-    </button>
-
     <div class="footer">
-        CITY OF HOBART | PROPERTY INTELLIGENCE
-        <br><br>
-        This report is intended as an informational property assessment.
-        Refer to original datasets and relevant authorities for verification.
+        <div>
+            SAFER HOBART | CITY OF HOBART PROPERTY INTELLIGENCE
+            <br><br>
+            This report is intended as an informational property assessment.
+            Refer to original datasets and relevant authorities for verification.
+        </div>
+
+        <div class="footer-logo">
+            <img src="City%20of%20Hobart%20logo%20-%20Colour.png"
+                 alt="City of Hobart logo">
+        </div>
     </div>
 
 </div>
@@ -387,21 +516,23 @@ body {
 <script>
 const params = new URLSearchParams(window.location.search);
 
-const pid = params.get("pid") || "";
-const address = params.get("address") || "";
-const cadType = params.get("cadType") || "";
+const pid = (params.get("pid") || "").trim();
+const address = (params.get("address") || "").trim();
+
+const urlHazards = {
+    bf: (params.get("bf") || "").trim(),
+    fh: (params.get("fh") || "").trim(),
+    er: (params.get("er") || "").trim(),
+    erBands: (params.get("erBands") || "").trim(),
+    inun: (params.get("inun") || "").trim(),
+    inunBands: (params.get("inunBands") || "").trim(),
+    slr2050: (params.get("slr2050") || "").trim(),
+    slr2100: (params.get("slr2100") || "").trim(),
+    ls: (params.get("ls") || "").trim()
+};
 
 document.getElementById("pid").textContent = pid || "Not supplied";
 document.getElementById("address").textContent = address || "Not supplied";
-document.getElementById("cadType").textContent = cadType || "Not specified";
-
-// ============================================
-// HISTORICAL LANDSLIDES
-// ============================================
-
-const landslideIDs = (params.get("landslideIDs") || "").split("|");
-const activityStates = (params.get("activityStates") || "").split("|");
-const landslideElement = document.getElementById("landslides");
 
 function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, char => ({
@@ -413,263 +544,159 @@ function escapeHTML(value) {
     })[char]);
 }
 
-let found = false;
-landslideElement.innerHTML = "";
-
-for (let i = 0; i < landslideIDs.length; i++) {
-    if (!landslideIDs[i]) continue;
-
-    found = true;
-
-    landslideElement.innerHTML += `
-        <div class="landslide-record">
-            <strong style="color:#155B78;">
-                Landslide ID: ${escapeHTML(landslideIDs[i])}
-            </strong>
-            <div style="margin-top:6px;font-size:12px;color:#71818A;">
-                Activity State:
-                ${escapeHTML(activityStates[i] || "Not specified")}
-            </div>
+function renderHazardCard(title, status, detail, flagged) {
+    return `
+        <div class="hazard-card ${flagged ? "flagged" : ""}">
+            <div class="hazard-card-title">${escapeHTML(title)}</div>
+            <div class="hazard-card-status">${escapeHTML(status)}</div>
+            <div class="hazard-card-detail">${escapeHTML(detail)}</div>
         </div>
     `;
 }
 
-if (!found) {
-    landslideElement.textContent = "No historical landslide records found.";
+function hasArcadePayload(data) {
+    return Boolean(
+        data.bf || data.fh || data.er || data.inun || data.slr2050 || data.slr2100 || data.ls
+    );
 }
 
-// ============================================
-// MAP
-// ============================================
+function buildAssessmentsFromURL(data) {
+    const bfYes = data.bf.toLowerCase() === "yes";
+    const fhYes = data.fh.toLowerCase() === "yes";
+    const erYes = data.er.toLowerCase() === "yes";
+    const inunYes = data.inun.toLowerCase() === "yes";
+    const slr2050Yes = data.slr2050.toLowerCase() === "yes";
+    const slr2100Yes = data.slr2100.toLowerCase() === "yes";
+    const slrYes = slr2050Yes || slr2100Yes;
+    const lsYes = data.ls.toLowerCase() === "yes";
+
+    const erDetail = erYes
+        ? (data.erBands && data.erBands.toLowerCase() !== "none" ? data.erBands : "Intersecting features")
+        : "No mapped classifications";
+
+    const inunDetail = inunYes
+        ? (data.inunBands && data.inunBands.toLowerCase() !== "none" ? data.inunBands : "Intersecting features")
+        : "No mapped classifications";
+
+    return [
+        {
+            layerName: "Bushfire Prone Area",
+            title: "Bushfire Prone Area",
+            status: data.bf ? (bfYes ? "Yes" : "No") : "Not supplied",
+            detail: data.bf ? (bfYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            flagged: bfYes,
+            visible: bfYes
+        },
+        {
+            layerName: "Fire History",
+            title: "Fire History",
+            status: data.fh ? (fhYes ? "Yes" : "No") : "Not supplied",
+            detail: data.fh ? (fhYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            flagged: fhYes,
+            visible: fhYes
+        },
+        {
+            layerName: "Coastal Erosion Hazard Bands",
+            title: "Coastal Erosion",
+            status: data.er ? (erYes ? "Yes" : "No") : "Not supplied",
+            detail: data.er ? erDetail : "Not supplied in URL",
+            flagged: erYes,
+            visible: erYes
+        },
+        {
+            layerName: "Coastal Inundation Hazard Bands",
+            title: "Coastal Inundation",
+            status: data.inun ? (inunYes ? "Yes" : "No") : "Not supplied",
+            detail: data.inun ? inunDetail : "Not supplied in URL",
+            flagged: inunYes,
+            visible: inunYes
+        },
+        {
+            layerName: "Coastal Projected Sea Level Rise",
+            title: "Sea Level Rise 2050 & 2100",
+            status: (data.slr2050 || data.slr2100) ? (slrYes ? "Yes" : "No") : "Not supplied",
+            detail:
+                "2050: " + (data.slr2050 ? (slr2050Yes ? "Yes" : "No") : "N/A") +
+                " | 2100: " + (data.slr2100 ? (slr2100Yes ? "Yes" : "No") : "N/A"),
+            flagged: slrYes,
+            visible: slrYes
+        },
+        {
+            layerName: "History - Landslide Polygon",
+            title: "Historical Landslides",
+            status: data.ls ? (lsYes ? "Yes" : "No") : "Not supplied",
+            detail: data.ls ? (lsYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            flagged: lsYes,
+            visible: lsYes
+        }
+    ];
+}
+
+function renderSummaryAndCards(assessments) {
+    const grid = document.getElementById("hazardGrid");
+    const banner = document.getElementById("summaryBanner");
+
+    let flaggedCount = 0;
+    const cards = [];
+
+    for (const assessment of assessments) {
+        if (assessment.flagged) {
+            flaggedCount++;
+        }
+        cards.push(
+            renderHazardCard(
+                assessment.title,
+                assessment.status,
+                assessment.detail,
+                assessment.flagged
+            )
+        );
+    }
+
+    grid.innerHTML = cards.join("");
+    banner.innerHTML =
+        "<strong>" + flaggedCount + "</strong> hazard categories " +
+        "identified as intersecting the selected property.";
+
+    return flaggedCount;
+}
+
+function toggleLegendBox(show) {
+    const legendBox = document.getElementById("legendBox");
+    if (!legendBox) return;
+    legendBox.classList.toggle("visible", Boolean(show));
+}
 
 require([
-    "esri/Map",
+    "esri/WebMap",
     "esri/views/MapView",
-    "esri/layers/FeatureLayer",
+    "esri/layers/GraphicsLayer",
     "esri/Graphic",
-    "esri/core/reactiveUtils"
-], function(Map, MapView, FeatureLayer, Graphic, reactiveUtils) {
+    "esri/widgets/Legend"
+], function(WebMap, MapView, GraphicsLayer, Graphic, Legend) {
 
-    const cadastreURL =
-        "https://services1.arcgis.com/NHqdsnvwfSTg42I8/arcgis/rest/services/LIST_Cadastre_with_addresses/FeatureServer/0";
+    const WEBMAP_ID = "11a64cb3eb6f449fbdbf76afb8560580";
 
-    const hazardURL =
-        "https://data.stategrowth.tas.gov.au/ags/rest/services/MRT/Landslide_Planning_Map_2025_Hazard_Bands/MapServer/2";
-
-    const historicalURL =
-        "https://data.stategrowth.tas.gov.au/ags/rest/services/MRT/GeohazardsWFS/MapServer/13";
-
-    const localitiesURL =
-        "https://services.thelist.tas.gov.au/arcgis/rest/services/Public/CadastreAndAdministrative/MapServer/7";
-
-    const localityLayer = new FeatureLayer({
-        url: localitiesURL,
-        title: "Localities",
-        visible: true,
-        minScale: 21244.778176
+    const webmap = new WebMap({
+        portalItem: {
+            id: WEBMAP_ID
+        }
     });
 
-    const hazardLayer = new FeatureLayer({
-        url: hazardURL,
-        title: "Landslide Planning Map 2025 Hazard Bands",
-        visible: true,
-        outFields: ["*"]
-    });
-
-    const historicalLayer = new FeatureLayer({
-        url: historicalURL,
-        title: "History - Landslide Polygon",
-        visible: true,
-        outFields: ["*"]
-    });
-
-    const cadastreLayer = new FeatureLayer({
-        url: cadastreURL,
-        title: "LIST Cadastre",
-        visible: true,
-        opacity: 0.27,
-        outFields: ["*"]
-    });
-
-    const map = new Map({
-        basemap: "gray-vector",
-        layers: [
-            localityLayer,
-            hazardLayer,
-            historicalLayer,
-            cadastreLayer
-        ]
+    const highlightLayer = new GraphicsLayer({
+        title: "Selected Property"
     });
 
     const view = new MapView({
         container: "map",
-        map: map,
-        center: [147.33, -42.88],
-        zoom: 15,
-        constraints: {
-            minZoom: 15,
-            maxZoom: 15,
-            snapToZoom: false
-        },
-        navigation: {
-            mouseWheelZoomEnabled: false,
-            browserTouchPanEnabled: false
-        },
-        ui: {
-            components: []
-        }
+        map: webmap
     });
 
-    // ========================================
-    // PROPERTY SEARCH
-    // ========================================
-
-    async function findProperty() {
-        if (!address && !pid) {
-            console.warn("No property address supplied.");
-            return;
-        }
-
-        await cadastreLayer.load();
-
-        const query = cadastreLayer.createQuery();
-        query.returnGeometry = true;
-        query.outFields = ["*"];
-        query.num = 10;
-
-        if (pid) {
-            query.where = "PID = '" + pid.replace(/'/g, "''") + "'";
-        } else {
-            query.where = "PROPERTY_ADDRESS = '" +
-                address.replace(/'/g, "''") + "'";
-        }
-
-        const results = await cadastreLayer.queryFeatures(query);
-
-        if (!results.features.length) {
-            console.warn("Property not found.");
-            return;
-        }
-
-        const feature = results.features[0];
-
-        const propertyGraphic = new Graphic({
-            geometry: feature.geometry,
-            symbol: {
-                type: "simple-fill",
-                color: [0, 0, 0, 0],
-                outline: {
-                    color: [21, 91, 120, 255],
-                    width: 3
-                }
-            }
-        });
-
-        view.graphics.removeAll();
-        view.graphics.add(propertyGraphic);
-
-        await view.goTo({
-            target: feature.geometry,
-            padding: {
-                top: 55,
-                bottom: 55,
-                left: 55,
-                right: 55
-            }
-        });
-    }
-
-    // ========================================
-    // INITIALISE MAP
-    // ========================================
-
-    const mapReady = (async function() {
-        await view.when();
-
-        await Promise.all([
-            localityLayer.load(),
-            hazardLayer.load(),
-            historicalLayer.load(),
-            cadastreLayer.load()
-        ]);
-
-        await findProperty();
-
-        view.popupEnabled = false;
-
-        view.on("mouse-wheel", event => event.stopPropagation());
-        view.on("drag", event => event.stopPropagation());
-        view.on("double-click", event => event.stopPropagation());
-        view.on("key-down", event => event.stopPropagation());
-
-        await reactiveUtils.whenOnce(() => !view.updating);
-
-        console.log("Property map successfully loaded.");
-    })().catch(error => {
-        console.error("Map initialisation error:", error);
-        throw error;
+    const legend = new Legend({
+        view: view,
+        container: "legendContainer",
+        respectLayerVisibility: true
     });
 
-    // ========================================
-    // PRINT REPORT
-    // ========================================
-
-    window.printReport = async function() {
-        const printButton = document.querySelector(".button");
-        const printImage = document.getElementById("printMapImage");
-
-        try {
-            printButton.textContent = "Preparing map...";
-            printButton.disabled = true;
-
-            await mapReady;
-
-            await reactiveUtils.whenOnce(() => !view.updating);
-
-            await new Promise(resolve => setTimeout(resolve, 1000));
-
-            const screenshot = await view.takeScreenshot({
-                format: "png"
-            });
-
-            printImage.src = screenshot.dataUrl;
-
-            await new Promise((resolve, reject) => {
-                if (printImage.complete && printImage.naturalWidth > 0) {
-                    resolve();
-                    return;
-                }
-
-                printImage.onload = resolve;
-                printImage.onerror = reject;
-            });
-
-            await new Promise(resolve => setTimeout(resolve, 300));
-
-            printButton.textContent = "PRINT / SAVE AS PDF";
-            printButton.disabled = false;
-
-            window.print();
-
-        } catch (error) {
-            console.error("Print error:", error);
-
-            printButton.textContent = "PRINT / SAVE AS PDF";
-            printButton.disabled = false;
-
-            alert(
-                "The map could not be captured for printing. " +
-                "Please check the browser console for details."
-            );
-        }
-    };
-
-    window.addEventListener("afterprint", function() {
-        view.resize();
-    });
-
-});
-</script>
-
-</body>
-</html>
+    const hazardNames = [
+        "Bushfire Prone Area",
