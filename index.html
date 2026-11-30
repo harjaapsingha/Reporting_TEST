@@ -860,13 +860,20 @@ require([
         }
     }
 
+    function getLayerTimeoutMs(layer) {
+        const title = String((layer && layer.title) || "").trim().toLowerCase();
+        return title === "history - landslide polygon" ? 20000 : 8000;
+    }
+
     async function queryIntersectingFeatures(layer, geometry, fields, returnGeometry) {
         if (!layer) {
             return [];
         }
 
+        const timeoutMs = getLayerTimeoutMs(layer);
+
         if (typeof layer.load === "function") {
-            await withTimeout(layer.load(), 8000, layer.title + " load");
+            await withTimeout(layer.load(), timeoutMs, layer.title + " load");
         }
 
         const cleanGeometry = stripZM(geometry);
@@ -883,7 +890,7 @@ require([
             try {
                 const result = await withTimeout(
                     layer.queryFeatures(query),
-                    8000,
+                    timeoutMs,
                     layer.title + " query"
                 );
                 return result.features || [];
@@ -899,7 +906,7 @@ require([
 
                 const extentResult = await withTimeout(
                     layer.queryFeatures(extentQuery),
-                    8000,
+                    timeoutMs,
                     layer.title + " extent query"
                 );
                 return extentResult.features || [];
@@ -931,7 +938,6 @@ require([
             try {
                 targetGeom = geometryEngine.union(rawGeometries);
             } catch (unionErr) {
-                // Fast fallback: intersect each polygon with the parcel and sum area
                 let summedArea = 0;
                 for (const g of rawGeometries) {
                     try {
