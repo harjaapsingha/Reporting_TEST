@@ -554,6 +554,15 @@ function escapeHTML(value) {
     })[char]);
 }
 
+function withTimeout(promise, ms, label) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) =>
+            setTimeout(() => reject(new Error((label || "Operation") + " timed out after " + ms + "ms")), ms)
+        )
+    ]);
+}
+
 function formatArea(sqMeters) {
     if (!Number.isFinite(sqMeters) || sqMeters <= 0) {
         return "0 m²";
@@ -622,4 +631,774 @@ function buildAssessmentsFromURL(data) {
             status: data.bf ? (bfYes ? "Yes" : "No") : "Not supplied",
             detail: data.bf ? (bfYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
             coverageText: bfYes ? "Calculating parcel share..." : "",
-            flagged: bf
+            flagged: bfYes,
+            visible: bfYes
+        },
+        {
+            key: "fh",
+            layerName: "Fire History",
+            title: "Fire History",
+            status: data.fh ? (fhYes ? "Yes" : "No") : "Not supplied",
+            detail: data.fh ? (fhYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            coverageText: fhYes ? "Calculating parcel share..." : "",
+            flagged: fhYes,
+            visible: fhYes
+        },
+        {
+            key: "er",
+            layerName: "Coastal Erosion Hazard Bands",
+            title: "Coastal Erosion",
+            status: data.er ? (erYes ? "Yes" : "No") : "Not supplied",
+            detail: data.er ? erDetail : "Not supplied in URL",
+            coverageText: erYes ? "Calculating parcel share..." : "",
+            flagged: erYes,
+            visible: erYes
+        },
+        {
+            key: "inun",
+            layerName: "Coastal Inundation Hazard Bands",
+            title: "Coastal Inundation",
+            status: data.inun ? (inunYes ? "Yes" : "No") : "Not supplied",
+            detail: data.inun ? inunDetail : "Not supplied in URL",
+            coverageText: inunYes ? "Calculating parcel share..." : "",
+            flagged: inunYes,
+            visible: inunYes
+        },
+        {
+            key: "slr",
+            layerName: "Coastal Projected Sea Level Rise",
+            title: "Sea Level Rise 2050 & 2100",
+            status: (data.slr2050 || data.slr2100) ? (slrYes ? "Yes" : "No") : "Not supplied",
+            detail:
+                "2050: " + (data.slr2050 ? (slr2050Yes ? "Yes" : "No") : "N/A") +
+                " | 2100: " + (data.slr2100 ? (slr2100Yes ? "Yes" : "No") : "N/A"),
+            coverageText: slrYes ? "Calculating parcel share..." : "",
+            flagged: slrYes,
+            visible: slrYes
+        },
+        {
+            key: "ls",
+            layerName: "History - Landslide Polygon",
+            title: "Historical Landslides",
+            status: data.ls ? (lsYes ? "Yes" : "No") : "Not supplied",
+            detail: data.ls ? (lsYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            coverageText: lsYes ? "Calculating parcel share..." : "",
+            flagged: lsYes,
+            visible: lsYes
+        }
+    ];
+}
+
+function renderSummaryAndCards(assessments) {
+    const grid = document.getElementById("hazardGrid");
+    const banner = document.getElementById("summaryBanner");
+
+    let flaggedCount = 0;
+    const cards = [];
+
+    for (const assessment of assessments) {
+        if (assessment.flagged) {
+            flaggedCount++;
+        }
+        cards.push(
+            renderHazardCard(
+                assessment.title,
+                assessment.status,
+                assessment.detail,
+                assessment.flagged,
+                assessment.coverageText
+            )
+        );
+    }
+
+    grid.innerHTML = cards.join("");
+    banner.innerHTML =
+        "<strong>" + flaggedCount + "</strong> hazard categories " +
+        "identified as intersecting the selected property.";
+
+    return flaggedCount;
+}
+
+function toggleLegendBox(show) {
+    const legendBox = document.getElementById("legendBox");
+    if (!legendBox) return;
+    legendBox.classList.toggle("visible", Boolean(show));
+}
+
+require([
+    "esri/WebMap",
+    "esri/views/MapView",
+    "esri/layers/GraphicsLayer",
+    "esri/Graphic",
+    "esri/widgets/Legend",
+    "esri/geometry/geometryEngine"
+], function(WebMap, MapView, GraphicsLayer, Graphic, Legend, geometryEngine) {
+
+    const WEBMAP_ID = "11a64cb3eb6f449fbdbf76afb8560580";
+
+    const webmap = new WebMap({
+        portalItem: {
+            id: WEBMAP_ID
+        }
+    });
+
+    const highlightLayer = new GraphicsLayer({
+        title: "Selected Property"
+    });
+
+    const view = new MapView({
+        container: "map",
+        map: webmap
+    });
+
+    const legend = new Legend({
+        view: view,
+        container: "legendContainer",
+        respectLayerVisibility: true
+    });
+
+    const hazardNames = [
+        "Bushfire Prone Area",
+        "Fire History",
+        "Coastal Erosion Hazard Bands",
+        "Coastal Inundation Hazard Bands",
+        "Coastal Projected Sea Level Rise",
+        "History - Landslide Polygon"
+    ];
+
+    function findLayer(layerName) {
+        const target = String(layerName || "").trim().toLowerCase();
+        return webmap.allLayers.find(layer =>
+            String(layer.title || "").trim().toLowerCase() === target
+        );
+    }
+
+    function findCadastre() {
+        return webmap.allLayers.find(layer =>
+            String(layer.title || "").toLowerCase().includes("cadastre")
+        );
+    }
+
+    function configureLegendLayers() {
+        const cadastreLayer = findCadastre();
+        if (cadastreLayer) {
+            cadastreLayer.legendEnabled = false;
+        }
+    }
+
+    function applyLayerVisibilityFromAssessments(assessments) {
+        for (const name of hazardNames) {
+            const layer = findLayer(name);
+            if (layer) {
+                layer.visible = false;
+            }
+        }
+
+        let anyVisible = false;
+        for (const assessment of assessments) {
+            const layer = findLayer(assessment.layerName || assessment.title);
+            if (layer) {
+                layer.visible = Boolean(assessment.visible);
+                if (layer.visible) {
+                    anyVisible = true;
+                }
+            }
+        }
+
+        toggleLegendBox(anyVisible);
+    }
+
+    function highlightProperty(geometry) {
+        highlightLayer.removeAll();
+        if (!geometry) return;
+
+        const graphic = new Graphic({
+            geometry: geometry,
+            symbol: {
+                type: "simple-fill",
+                color: [21, 91, 120, 0.2],
+                outline: {
+                    type: "simple-line",
+                    color: [21, 91, 120, 1],
+                    width: 2.5
+                }
+            }
+        });
+
+        highlightLayer.add(graphic);
+    }
+
+    function stripZM(geometry) {
+        if (!geometry) return null;
+        const clean = geometry.clone();
+        clean.hasZ = false;
+        clean.hasM = false;
+        if (clean.rings) {
+            clean.rings = clean.rings.map(ring =>
+                ring.map(coord => [coord[0], coord[1]])
+            );
+        }
+        return clean;
+    }
+
+    function computeAreaSqMeters(geometry) {
+        if (!geometry) return 0;
+        const clean = stripZM(geometry);
+        try {
+            const geoArea = geometryEngine.geodesicArea(clean, "square-meters");
+            if (Number.isFinite(geoArea) && geoArea > 0) {
+                return geoArea;
+            }
+        } catch (err) {
+            // Fall through to planar area
+        }
+        try {
+            const planar = geometryEngine.planarArea(clean, "square-meters");
+            return Number.isFinite(planar) && planar > 0 ? planar : 0;
+        } catch (err) {
+            return 0;
+        }
+    }
+
+    async function queryIntersectingFeatures(layer, geometry, fields, returnGeometry) {
+        if (!layer) {
+            return [];
+        }
+
+        if (typeof layer.load === "function") {
+            await withTimeout(layer.load(), 8000, layer.title + " load");
+        }
+
+        const cleanGeometry = stripZM(geometry);
+
+        if (typeof layer.createQuery === "function" && typeof layer.queryFeatures === "function") {
+            const query = layer.createQuery();
+            query.geometry = cleanGeometry;
+            query.inSpatialReference = cleanGeometry.spatialReference;
+            query.spatialRelationship = "intersects";
+            query.returnGeometry = Boolean(returnGeometry);
+            query.outFields = fields || ["OBJECTID"];
+            query.num = 200;
+
+            try {
+                const result = await withTimeout(
+                    layer.queryFeatures(query),
+                    8000,
+                    layer.title + " query"
+                );
+                return result.features || [];
+            } catch (layerQueryErr) {
+                if (!cleanGeometry.extent) return [];
+                const extentQuery = layer.createQuery();
+                extentQuery.geometry = cleanGeometry.extent;
+                extentQuery.inSpatialReference = cleanGeometry.spatialReference;
+                extentQuery.spatialRelationship = "intersects";
+                extentQuery.returnGeometry = Boolean(returnGeometry);
+                extentQuery.outFields = fields || ["OBJECTID"];
+                extentQuery.num = 200;
+
+                const extentResult = await withTimeout(
+                    layer.queryFeatures(extentQuery),
+                    8000,
+                    layer.title + " extent query"
+                );
+                return extentResult.features || [];
+            }
+        }
+
+        return [];
+    }
+
+    function computeOverlayShare(parcelGeometry, parcelAreaSqM, features) {
+        if (!parcelGeometry || parcelAreaSqM <= 0 || !features || !features.length) {
+            return null;
+        }
+
+        const cleanParcel = stripZM(parcelGeometry);
+        const rawGeometries = features
+            .slice(0, 100)
+            .map(f => stripZM(f.geometry))
+            .filter(g => g && g.rings && g.rings.length);
+
+        if (!rawGeometries.length) {
+            return null;
+        }
+
+        let targetGeom = null;
+        if (rawGeometries.length === 1) {
+            targetGeom = rawGeometries[0];
+        } else {
+            try {
+                targetGeom = geometryEngine.union(rawGeometries);
+            } catch (unionErr) {
+                // Fast fallback: intersect each polygon with the parcel and sum area
+                let summedArea = 0;
+                for (const g of rawGeometries) {
+                    try {
+                        const clipped = geometryEngine.intersect(cleanParcel, g);
+                        if (clipped) {
+                            summedArea += computeAreaSqMeters(clipped);
+                        }
+                    } catch (clipErr) {
+                        // Skip invalid ring
+                    }
+                }
+                const pct = (summedArea / parcelAreaSqM) * 100;
+                return {
+                    areaSqM: summedArea,
+                    pct: pct,
+                    text: "Overlay coverage: " + formatPercentage(pct) + " (~" + formatArea(summedArea) + ")"
+                };
+            }
+        }
+
+        if (!targetGeom) return null;
+
+        let clipped = null;
+        try {
+            clipped = geometryEngine.intersect(cleanParcel, targetGeom);
+        } catch (intErr) {
+            clipped = null;
+        }
+
+        const overlayAreaSqM = clipped ? computeAreaSqMeters(clipped) : 0;
+        const pct = (overlayAreaSqM / parcelAreaSqM) * 100;
+
+        return {
+            areaSqM: overlayAreaSqM,
+            pct: pct,
+            text: "Overlay coverage: " + formatPercentage(pct) + " (~" + formatArea(overlayAreaSqM) + ")"
+        };
+    }
+
+    async function enrichAssessmentsWithCoverage(assessments, parcelGeometry, parcelAreaSqM) {
+        if (!parcelGeometry || parcelAreaSqM <= 0) {
+            for (const item of assessments) {
+                if (item.flagged) {
+                    item.coverageText = "Parcel area unavailable for share calculation";
+                }
+            }
+            renderSummaryAndCards(assessments);
+            return;
+        }
+
+        for (const item of assessments) {
+            if (!item.flagged) continue;
+
+            const layer = findLayer(item.layerName || item.title);
+            if (!layer) {
+                item.coverageText = "Layer unavailable for area calculation";
+                continue;
+            }
+
+            try {
+                const features = await queryIntersectingFeatures(
+                    layer,
+                    parcelGeometry,
+                    ["OBJECTID"],
+                    true
+                );
+
+                const share = computeOverlayShare(parcelGeometry, parcelAreaSqM, features);
+                item.coverageText = share
+                    ? share.text
+                    : "Intersecting (polygon geometry not returned)";
+            } catch (err) {
+                console.warn("Coverage calculation skipped for " + item.title, err);
+                item.coverageText = "Intersecting (area calculation timed out or unavailable)";
+            }
+        }
+
+        renderSummaryAndCards(assessments);
+    }
+
+    function uniqueValues(features, field) {
+        const values = [];
+
+        for (const feature of features) {
+            const value = String(
+                feature.attributes[field] || ""
+            ).trim();
+
+            if (
+                value &&
+                !values.some(
+                    existing => existing.toLowerCase() === value.toLowerCase()
+                )
+            ) {
+                values.push(value);
+            }
+        }
+
+        return values;
+    }
+
+    async function runSpatialAssessment(geometry, parcelAreaSqM) {
+        const grid = document.getElementById("hazardGrid");
+        const banner = document.getElementById("summaryBanner");
+
+        const assessments = [];
+
+        for (const name of hazardNames) {
+            const layer = findLayer(name);
+            if (layer) {
+                layer.visible = false;
+            }
+        }
+
+        if (!geometry) {
+            banner.textContent = "Property geometry could not be located.";
+            grid.innerHTML = "";
+            toggleLegendBox(false);
+            return;
+        }
+
+        highlightProperty(geometry);
+
+        for (const name of hazardNames) {
+            const layer = findLayer(name);
+
+            if (!layer) {
+                assessments.push({
+                    layerName: name,
+                    title: name,
+                    status: "Unavailable",
+                    detail: "Layer not found in Web Map",
+                    coverageText: "",
+                    flagged: false,
+                    visible: false
+                });
+                continue;
+            }
+
+            try {
+                let fields = ["OBJECTID"];
+
+                if (
+                    name === "Coastal Erosion Hazard Bands" ||
+                    name === "Coastal Inundation Hazard Bands"
+                ) {
+                    fields = ["OBJECTID", "HAZARD_BAND"];
+                }
+
+                if (name === "Coastal Projected Sea Level Rise") {
+                    fields = [
+                        "OBJECTID",
+                        "TR2050_RU",
+                        "TR2100_RU"
+                    ];
+                }
+
+                const features = await queryIntersectingFeatures(layer, geometry, fields, true);
+                const intersects = features.length > 0;
+
+                if (name === "Bushfire Prone Area") {
+                    layer.visible = intersects;
+                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
+                    assessments.push({
+                        layerName: name,
+                        title: name,
+                        status: intersects ? "Yes" : "No",
+                        detail: intersects
+                            ? features.length + " intersecting features"
+                            : "No intersecting features",
+                        coverageText: share ? share.text : "",
+                        flagged: intersects,
+                        visible: intersects
+                    });
+                } else if (name === "Fire History") {
+                    layer.visible = intersects;
+                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
+                    assessments.push({
+                        layerName: name,
+                        title: name,
+                        status: intersects ? "Yes" : "No",
+                        detail: intersects
+                            ? features.length + " intersecting features"
+                            : "No intersecting features",
+                        coverageText: share ? share.text : "",
+                        flagged: intersects,
+                        visible: intersects
+                    });
+                } else if (name === "Coastal Erosion Hazard Bands") {
+                    layer.visible = intersects;
+                    const bands = uniqueValues(features, "HAZARD_BAND");
+                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
+                    assessments.push({
+                        layerName: name,
+                        title: name,
+                        status: intersects ? "Yes" : "No",
+                        detail: intersects
+                            ? bands.join(", ")
+                            : "No mapped classifications",
+                        coverageText: share ? share.text : "",
+                        flagged: intersects,
+                        visible: intersects
+                    });
+                } else if (name === "Coastal Inundation Hazard Bands") {
+                    layer.visible = intersects;
+                    const bands = uniqueValues(features, "HAZARD_BAND");
+                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
+                    assessments.push({
+                        layerName: name,
+                        title: name,
+                        status: intersects ? "Yes" : "No",
+                        detail: intersects
+                            ? bands.join(", ")
+                            : "No mapped classifications",
+                        coverageText: share ? share.text : "",
+                        flagged: intersects,
+                        visible: intersects
+                    });
+                } else if (name === "Coastal Projected Sea Level Rise") {
+                    let has2050 = false;
+                    let has2100 = false;
+                    const activeSlrFeatures = [];
+
+                    for (const feature of features) {
+                        const value2050 = String(
+                            feature.attributes.TR2050_RU || ""
+                        ).trim();
+
+                        const value2100 = String(
+                            feature.attributes.TR2100_RU || ""
+                        ).trim();
+
+                        if (value2050 === "2050") {
+                            has2050 = true;
+                        }
+
+                        if (value2100 === "2100") {
+                            has2100 = true;
+                        }
+
+                        if (value2050 === "2050" || value2100 === "2100") {
+                            activeSlrFeatures.push(feature);
+                        }
+                    }
+
+                    const slrIntersects = has2050 || has2100;
+                    layer.visible = slrIntersects;
+                    const share = slrIntersects
+                        ? computeOverlayShare(geometry, parcelAreaSqM, activeSlrFeatures)
+                        : null;
+
+                    assessments.push({
+                        layerName: name,
+                        title: name,
+                        status: slrIntersects ? "Yes" : "No",
+                        detail:
+                            "2050: " + (has2050 ? "Yes" : "No") +
+                            " | 2100: " + (has2100 ? "Yes" : "No"),
+                        coverageText: share ? share.text : "",
+                        flagged: slrIntersects,
+                        visible: slrIntersects
+                    });
+                } else if (name === "History - Landslide Polygon") {
+                    layer.visible = intersects;
+                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
+                    assessments.push({
+                        layerName: name,
+                        title: "Historical Landslides",
+                        status: intersects ? "Yes" : "No",
+                        detail: intersects
+                            ? features.length + " intersecting features"
+                            : "No intersecting features",
+                        coverageText: share ? share.text : "",
+                        flagged: intersects,
+                        visible: intersects
+                    });
+                }
+            } catch (error) {
+                console.error("Assessment error for " + name, error);
+                assessments.push({
+                    layerName: name,
+                    title: name,
+                    status: "Unable to assess",
+                    detail: error && error.message ? error.message : "Check layer access or service configuration",
+                    coverageText: "",
+                    flagged: false,
+                    visible: false
+                });
+            }
+        }
+
+        renderSummaryAndCards(assessments);
+        toggleLegendBox(assessments.some(item => item.visible));
+    }
+
+    async function findPropertyGeometry(cadastreLayer) {
+        if (!pid && !address) {
+            return null;
+        }
+
+        await withTimeout(cadastreLayer.load(), 8000, "Cadastre load");
+
+        const query = cadastreLayer.createQuery();
+        query.returnGeometry = true;
+        query.outFields = ["PID", "PROPERTY_ADDRESS"];
+        query.num = 5;
+
+        if (pid) {
+            query.where = "PID = '" + pid.replace(/'/g, "''") + "'";
+        } else {
+            query.where = "PROPERTY_ADDRESS = '" + address.replace(/'/g, "''") + "'";
+        }
+
+        const results = await withTimeout(
+            cadastreLayer.queryFeatures(query),
+            8000,
+            "Cadastre query"
+        );
+        return results.features.length ? results.features[0].geometry : null;
+    }
+
+    async function initReport() {
+        const banner = document.getElementById("summaryBanner");
+        const parcelAreaEl = document.getElementById("parcelArea");
+        const useURLPayload = hasArcadePayload(urlHazards);
+
+        if (useURLPayload) {
+            const urlAssessments = buildAssessmentsFromURL(urlHazards);
+            renderSummaryAndCards(urlAssessments);
+        }
+
+        await withTimeout(webmap.load(), 12000, "WebMap load");
+
+        if (!webmap.layers.includes(highlightLayer)) {
+            webmap.add(highlightLayer);
+        }
+
+        configureLegendLayers();
+
+        const cadastreLayer = findCadastre();
+        let geometry = null;
+        let parcelAreaSqM = 0;
+
+        if (cadastreLayer) {
+            try {
+                geometry = await findPropertyGeometry(cadastreLayer);
+            } catch (cadErr) {
+                console.warn("Cadastre lookup issue:", cadErr);
+            }
+        }
+
+        if (geometry) {
+            highlightProperty(geometry);
+            parcelAreaSqM = computeAreaSqMeters(geometry);
+            parcelAreaEl.textContent = parcelAreaSqM > 0
+                ? formatArea(parcelAreaSqM)
+                : "Unable to calculate";
+        } else {
+            parcelAreaEl.textContent = (pid || address) ? "Parcel not found" : "Not supplied";
+        }
+
+        let urlAssessments = null;
+        if (useURLPayload) {
+            urlAssessments = buildAssessmentsFromURL(urlHazards);
+            applyLayerVisibilityFromAssessments(urlAssessments);
+
+            if (!geometry && (pid || address)) {
+                banner.innerHTML += " (Property parcel geometry not found in LIST Cadastre for map zoom.)";
+            }
+        } else {
+            if (!pid && !address) {
+                banner.textContent = "No property PID or address was supplied.";
+                toggleLegendBox(false);
+                return;
+            }
+
+            if (!cadastreLayer) {
+                throw new Error("LIST Cadastre layer could not be found in Web Map.");
+            }
+
+            if (!geometry) {
+                banner.textContent = "Property not found in LIST Cadastre.";
+                document.getElementById("hazardGrid").innerHTML = "";
+                toggleLegendBox(false);
+                return;
+            }
+
+            await runSpatialAssessment(geometry, parcelAreaSqM);
+        }
+
+        await view.when();
+
+        if (geometry) {
+            await view.goTo({
+                target: geometry,
+                padding: {
+                    top: 55,
+                    bottom: 55,
+                    left: 55,
+                    right: 55
+                }
+            });
+        }
+
+        if (useURLPayload && urlAssessments) {
+            await enrichAssessmentsWithCoverage(urlAssessments, geometry, parcelAreaSqM);
+        }
+    }
+
+    const mapReady = (async function() {
+        await view.when();
+        await initReport();
+    })().catch(error => {
+        console.error("Report initialisation error:", error);
+        document.getElementById("summaryBanner").textContent =
+            "Unable to complete the property assessment. Check the browser console.";
+    });
+
+    window.printReport = async function() {
+        const buttons = document.querySelectorAll(".button");
+        const printImage = document.getElementById("printMapImage");
+
+        try {
+            buttons.forEach(btn => {
+                btn.textContent = "Preparing map...";
+                btn.disabled = true;
+            });
+
+            await mapReady;
+            await view.when();
+
+            const screenshot = await view.takeScreenshot({
+                format: "png"
+            });
+
+            printImage.src = screenshot.dataUrl;
+
+            await new Promise((resolve, reject) => {
+                if (printImage.complete && printImage.naturalWidth > 0) {
+                    resolve();
+                    return;
+                }
+                printImage.onload = resolve;
+                printImage.onerror = reject;
+            });
+
+            buttons.forEach(btn => {
+                btn.textContent = "PRINT / SAVE AS PDF";
+                btn.disabled = false;
+            });
+
+            window.print();
+        } catch (error) {
+            console.error("Print error:", error);
+            buttons.forEach(btn => {
+                btn.textContent = "PRINT / SAVE AS PDF";
+                btn.disabled = false;
+            });
+            alert("Unable to capture the map. Check the browser console.");
+        }
+    };
+
+    window.addEventListener("afterprint", function() {
+        view.resize();
+    });
+});
+</script>
+
+</body>
+</html>
