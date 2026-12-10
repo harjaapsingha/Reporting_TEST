@@ -157,6 +157,13 @@ body {
     background: white;
 }
 
+.meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    gap: 14px;
+    align-items: start;
+}
+
 .summary-banner {
     background: var(--light-blue);
     border-left: 4px solid var(--dark-blue);
@@ -165,6 +172,24 @@ body {
     font-size: 13px;
     color: var(--dark-blue);
     margin-bottom: 16px;
+}
+
+.summary-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.summary-pill {
+    display: inline-block;
+    background: var(--alert-bg);
+    color: var(--alert);
+    border: 1px solid #E4C2B8;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: bold;
 }
 
 .grid-2 {
@@ -211,7 +236,36 @@ body {
     font-size: 11px;
     font-weight: bold;
     color: var(--text);
+    margin-top: 6px;
+}
+
+.coverage-bar {
+    width: 100%;
+    height: 6px;
+    background: rgba(152, 75, 56, 0.16);
+    border-radius: 999px;
+    overflow: hidden;
     margin-top: 5px;
+}
+
+.coverage-bar-fill {
+    height: 100%;
+    background: var(--alert);
+    border-radius: 999px;
+}
+
+.hazard-card-link {
+    display: inline-block;
+    margin-top: 7px;
+    font-size: 11px;
+    font-weight: bold;
+    color: var(--blue);
+    text-decoration: none;
+}
+
+.hazard-card-link:hover {
+    text-decoration: underline;
+    color: var(--dark-blue);
 }
 
 .guidance-item {
@@ -220,6 +274,7 @@ body {
     border-radius: 6px;
     padding: 16px 18px;
     margin-bottom: 16px;
+    scroll-margin-top: 20px;
 }
 
 .guidance-item:last-child {
@@ -279,7 +334,7 @@ body {
 .label {
     font-size: 11px;
     color: var(--muted);
-    margin-top: 12px;
+    margin-top: 0;
     letter-spacing: .4px;
 }
 
@@ -392,6 +447,7 @@ body {
 }
 
 @media (max-width: 650px) {
+    .meta-grid,
     .grid-2 {
         grid-template-columns: 1fr;
     }
@@ -439,6 +495,7 @@ body {
     .action-bar,
     .button,
     .esri-ui,
+    .hazard-card-link,
     #map {
         display: none !important;
     }
@@ -533,14 +590,20 @@ body {
     <div class="section">
         <h2>01 — PROPERTY INFORMATION</h2>
 
-        <div class="label">PROPERTY PID</div>
-        <div class="value" id="pid">Loading...</div>
-
-        <div class="label">PROPERTY ADDRESS</div>
-        <div class="value" id="address">Loading...</div>
-
-        <div class="label">PARCEL AREA</div>
-        <div class="value" id="parcelArea">Calculating...</div>
+        <div class="meta-grid">
+            <div>
+                <div class="label">PROPERTY PID</div>
+                <div class="value" id="pid">Loading...</div>
+            </div>
+            <div>
+                <div class="label">PROPERTY ADDRESS</div>
+                <div class="value" id="address">Loading...</div>
+            </div>
+            <div>
+                <div class="label">PARCEL AREA</div>
+                <div class="value" id="parcelArea">Calculating...</div>
+            </div>
+        </div>
     </div>
 
     <div class="section">
@@ -902,19 +965,31 @@ function formatPercentage(pct) {
     return Math.min(pct, 100).toFixed(1) + "%";
 }
 
+function clampPct(pct) {
+    if (!Number.isFinite(pct) || pct <= 0) return 0;
+    return Math.min(Math.max(pct, 2), 100);
+}
+
 function renderHazardCard(item) {
+    const hasPct = item.flagged && Number.isFinite(item.coveragePct) && item.coveragePct > 0;
+    const barWidth = hasPct ? clampPct(item.coveragePct) : 0;
+    const guidanceId = "guidance-" + encodeURIComponent(item.key);
+
     return `
         <div class="hazard-card ${item.flagged ? "flagged" : ""}">
             <div class="hazard-card-title">${escapeHTML(item.title)}</div>
             <div class="hazard-card-status">${escapeHTML(item.status)}</div>
             <div class="hazard-card-detail">${escapeHTML(item.detail)}</div>
             ${item.coverageText ? `<div class="hazard-card-coverage">${escapeHTML(item.coverageText)}</div>` : ""}
+            ${hasPct ? `<div class="coverage-bar"><div class="coverage-bar-fill" style="width: ${barWidth}%;"></div></div>` : ""}
+            ${item.flagged ? `<a class="hazard-card-link" href="#${guidanceId}">View guidance ↓</a>` : ""}
         </div>
     `;
 }
 
-function renderGuidanceItem(entry) {
-    const heading = escapeHTML(entry.heading || entry.title || "Hazard Information");
+function renderGuidanceItem(item, entry) {
+    const heading = escapeHTML(entry.heading || entry.title || item.title || "Hazard Information");
+    const guidanceId = "guidance-" + encodeURIComponent(item.key);
 
     const paragraphsHtml = Array.isArray(entry.paragraphs)
         ? entry.paragraphs.map(p => `<p>${escapeHTML(p)}</p>`).join("")
@@ -939,7 +1014,7 @@ function renderGuidanceItem(entry) {
         : "";
 
     return `
-        <div class="guidance-item">
+        <div class="guidance-item" id="${guidanceId}">
             <h3 class="guidance-item-title">${heading}</h3>
             ${paragraphsHtml}
             ${bulletsHtml}
@@ -957,12 +1032,12 @@ function updateGuidanceSection(assessments) {
         if (!item.flagged) continue;
         const entry = hazardGuidance[item.key] || hazardGuidance[item.title];
         if (entry) {
-            flaggedEntries.push(entry);
+            flaggedEntries.push({ item, entry });
         }
     }
 
     if (flaggedEntries.length > 0) {
-        list.innerHTML = flaggedEntries.map(renderGuidanceItem).join("");
+        list.innerHTML = flaggedEntries.map(({ item, entry }) => renderGuidanceItem(item, entry)).join("");
         section.style.display = "";
     } else {
         list.innerHTML = "";
@@ -1007,6 +1082,7 @@ function buildAssessmentsFromURL(data) {
             status: bfYes ? "Yes" : "No",
             detail: bfYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: bfYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: bfYes,
             visible: bfYes
         },
@@ -1017,6 +1093,7 @@ function buildAssessmentsFromURL(data) {
             status: fhYes ? "Yes" : "No",
             detail: fhYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: fhYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: fhYes,
             visible: fhYes
         },
@@ -1027,6 +1104,7 @@ function buildAssessmentsFromURL(data) {
             status: erYes ? "Yes" : "No",
             detail: erDetail,
             coverageText: erYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: erYes,
             visible: erYes
         },
@@ -1037,6 +1115,7 @@ function buildAssessmentsFromURL(data) {
             status: inunYes ? "Yes" : "No",
             detail: inunDetail,
             coverageText: inunYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: inunYes,
             visible: inunYes
         },
@@ -1047,6 +1126,7 @@ function buildAssessmentsFromURL(data) {
             status: slrYes ? "Yes" : "No",
             detail: "2050: " + (slr2050Yes ? "Yes" : "No") + " | 2100: " + (slr2100Yes ? "Yes" : "No"),
             coverageText: slrYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: slrYes,
             visible: slrYes
         },
@@ -1057,6 +1137,7 @@ function buildAssessmentsFromURL(data) {
             status: lsYes ? "Yes" : "No",
             detail: lsYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: lsYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: lsYes,
             visible: lsYes
         },
@@ -1067,6 +1148,7 @@ function buildAssessmentsFromURL(data) {
             status: df0Yes ? "Yes" : "No",
             detail: df0Yes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: df0Yes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: df0Yes,
             visible: df0Yes
         },
@@ -1077,6 +1159,7 @@ function buildAssessmentsFromURL(data) {
             status: df12Yes ? "Yes" : "No",
             detail: df12Yes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: df12Yes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: df12Yes,
             visible: df12Yes
         },
@@ -1087,6 +1170,7 @@ function buildAssessmentsFromURL(data) {
             status: heatYes ? "Yes" : "No",
             detail: heatYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: heatYes ? "Calculating parcel share..." : "",
+            coveragePct: null,
             flagged: heatYes,
             visible: heatYes
         }
@@ -1097,11 +1181,19 @@ function renderSummaryAndCards(assessments) {
     const grid = document.getElementById("hazardGrid");
     const banner = document.getElementById("summaryBanner");
 
-    const flaggedCount = assessments.filter(item => item.flagged).length;
+    const flaggedItems = assessments.filter(item => item.flagged);
+    const flaggedCount = flaggedItems.length;
+
     grid.innerHTML = assessments.map(renderHazardCard).join("");
+
+    const pillsHtml = flaggedCount > 0
+        ? `<div class="summary-pills">${flaggedItems.map(item => `<span class="summary-pill">${escapeHTML(item.title)}</span>`).join("")}</div>`
+        : "";
+
     banner.innerHTML =
         "<strong>" + flaggedCount + "</strong> hazard categories " +
-        "identified as intersecting the selected property.";
+        "identified as intersecting the selected property." +
+        pillsHtml;
 
     updateGuidanceSection(assessments);
     return flaggedCount;
@@ -1389,6 +1481,7 @@ require([
                 );
 
                 const share = computeOverlayShare(parcelGeometry, parcelAreaSqM, features);
+                item.coveragePct = share ? share.pct : null;
                 item.coverageText = share
                     ? share.text
                     : (cfg && cfg.timeoutFallbackText ? cfg.timeoutFallbackText : "Intersecting (polygon geometry not returned)");
@@ -1447,6 +1540,7 @@ require([
                     status: "Unavailable",
                     detail: "Layer not found in Web Map",
                     coverageText: "",
+                    coveragePct: null,
                     flagged: false,
                     visible: false
                 });
@@ -1491,6 +1585,7 @@ require([
                         status: slrIntersects ? "Yes" : "No",
                         detail: "2050: " + (has2050 ? "Yes" : "No") + " | 2100: " + (has2100 ? "Yes" : "No"),
                         coverageText: share ? share.text : (slrIntersects ? cfg.timeoutFallbackText : ""),
+                        coveragePct: share ? share.pct : null,
                         flagged: slrIntersects,
                         visible: slrIntersects
                     });
@@ -1511,6 +1606,7 @@ require([
                             ? (bands.length ? bands.join(", ") : features.length + " intersecting features")
                             : "No mapped classifications",
                         coverageText: share ? share.text : (intersects ? cfg.timeoutFallbackText : ""),
+                        coveragePct: share ? share.pct : null,
                         flagged: intersects,
                         visible: intersects
                     });
@@ -1530,6 +1626,7 @@ require([
                             ? features.length + " intersecting features"
                             : "No intersecting features",
                         coverageText: share ? share.text : (intersects ? cfg.timeoutFallbackText : ""),
+                        coveragePct: share ? share.pct : null,
                         flagged: intersects,
                         visible: intersects
                     });
@@ -1543,6 +1640,7 @@ require([
                     status: "Unable to assess",
                     detail: error && error.message ? error.message : "Check layer access or service configuration",
                     coverageText: "",
+                    coveragePct: null,
                     flagged: false,
                     visible: false
                 });
