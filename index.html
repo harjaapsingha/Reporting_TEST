@@ -16,8 +16,10 @@
     --dark-blue: #10465F;
     --alert: #984B38;
     --alert-bg: #F9EAE4;
+    --alert-border: #E4C2B8;
     --ok: #536B85;
     --ok-bg: #EDF2F7;
+    --ok-border: #CBD8E6;
     --light-blue: #EDF4F7;
     --border: #DCE6E9;
     --text: #263943;
@@ -65,6 +67,16 @@ body {
     letter-spacing: 1px;
 }
 
+.header-meta {
+    margin-top: 10px;
+    display: inline-block;
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.14);
+    padding: 4px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.2px;
+}
+
 .header-logo {
     background: white;
     padding: 8px;
@@ -96,6 +108,7 @@ body {
     padding: 20px;
     border: 1px solid var(--border);
     border-radius: 8px;
+    background: white;
 }
 
 .section h2 {
@@ -104,6 +117,22 @@ body {
     color: var(--blue);
     border-bottom: 2px solid var(--light-blue);
     padding-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.section-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--blue);
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.5px;
 }
 
 .intro-section {
@@ -120,6 +149,7 @@ body {
 
 .intro-content h2 {
     border-bottom-color: var(--border);
+    display: block;
 }
 
 .intro-content p {
@@ -185,7 +215,7 @@ body {
     display: inline-block;
     background: var(--alert-bg);
     color: var(--alert);
-    border: 1px solid #E4C2B8;
+    border: 1px solid var(--alert-border);
     border-radius: 999px;
     padding: 3px 9px;
     font-size: 11px;
@@ -199,27 +229,70 @@ body {
 }
 
 .hazard-card {
-    background: var(--ok-bg);
+    background: #FAFBFD;
+    border: 1px solid var(--border);
     border-left: 4px solid var(--ok);
     border-radius: 6px;
     padding: 12px 14px;
 }
 
 .hazard-card.flagged {
-    background: var(--alert-bg);
-    border-left-color: var(--alert);
+    background: #FDF5F2;
+    border-color: var(--alert-border);
+    border-left: 4px solid var(--alert);
+}
+
+.hazard-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
 }
 
 .hazard-card-title {
-    font-size: 11px;
-    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: bold;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.35;
+}
+
+.hazard-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    color: var(--ok);
+}
+
+.hazard-card.flagged .hazard-icon {
+    color: var(--alert);
+}
+
+.status-badge {
+    flex-shrink: 0;
+    font-size: 9.5px;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--ok-bg);
+    color: var(--ok);
+    border: 1px solid var(--ok-border);
+}
+
+.status-badge.flagged {
+    background: var(--alert-bg);
+    color: var(--alert);
+    border-color: var(--alert-border);
 }
 
 .hazard-card-status {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: bold;
     color: var(--ok);
-    margin-top: 4px;
+    margin-top: 6px;
 }
 
 .hazard-card.flagged .hazard-card-status {
@@ -269,7 +342,8 @@ body {
 }
 
 .guidance-item {
-    background: var(--alert-bg);
+    background: #FDF5F2;
+    border: 1px solid var(--alert-border);
     border-left: 4px solid var(--alert);
     border-radius: 6px;
     padding: 16px 18px;
@@ -287,6 +361,13 @@ body {
     color: var(--alert);
     margin: 0 0 8px;
     break-after: avoid;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.guidance-item-title .hazard-icon {
+    color: var(--alert);
 }
 
 .guidance-item p {
@@ -366,11 +447,17 @@ body {
     cursor: wait;
 }
 
+.map-frame {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #F8FAFC;
+}
+
 #map {
     width: 100%;
     height: 430px;
-    border-radius: 6px;
-    overflow: hidden;
+    display: block;
 }
 
 #printMapImage {
@@ -378,7 +465,14 @@ body {
     width: 100%;
     height: 430px;
     object-fit: contain;
-    border-radius: 6px;
+}
+
+.map-caption {
+    padding: 7px 12px;
+    background: var(--light-blue);
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
 }
 
 .legend-box {
@@ -407,6 +501,13 @@ body {
     max-height: none;
     background: transparent;
     font-family: Arial, sans-serif;
+}
+
+.legend-box .esri-legend__service {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 18px;
+    align-items: start;
 }
 
 .footer {
@@ -448,7 +549,8 @@ body {
 
 @media (max-width: 650px) {
     .meta-grid,
-    .grid-2 {
+    .grid-2,
+    .legend-box .esri-legend__service {
         grid-template-columns: 1fr;
     }
 
@@ -511,7 +613,11 @@ body {
         height: auto;
         max-height: 290px;
         object-fit: cover;
-        border-radius: 6px;
+    }
+
+    .map-caption {
+        padding: 5px 10px;
+        font-size: 10px;
     }
 
     .legend-box.visible {
@@ -522,7 +628,8 @@ body {
     }
 
     .legend-box .esri-legend__service {
-        padding: 2px 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 14px;
     }
 
     .legend-box .esri-legend__layer-table {
@@ -556,6 +663,7 @@ body {
         <div>
             <h1>Safer Hobart Property Intelligence Report</h1>
             <p>CITY OF HOBART | MASTER PROPERTY HAZARD ASSESSMENT</p>
+            <div class="header-meta" id="reportGenerated">Generated: Loading date...</div>
         </div>
 
         <div class="header-logo">
@@ -588,7 +696,7 @@ body {
     </div>
 
     <div class="section">
-        <h2>01 — PROPERTY INFORMATION</h2>
+        <h2><span class="section-num">01</span> PROPERTY INFORMATION</h2>
 
         <div class="meta-grid">
             <div>
@@ -607,7 +715,7 @@ body {
     </div>
 
     <div class="section">
-        <h2>02 — HAZARD ASSESSMENT SUMMARY</h2>
+        <h2><span class="section-num">02</span> HAZARD ASSESSMENT SUMMARY</h2>
 
         <div class="summary-banner" id="summaryBanner">
             Running spatial hazard assessment...
@@ -615,47 +723,74 @@ body {
 
         <div class="grid-2" id="hazardGrid">
             <div class="hazard-card">
-                <div class="hazard-card-title">Bushfire Prone Area</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Bushfire Prone Area</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">Fire History</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Fire History</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">Coastal Erosion</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Coastal Erosion</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">Coastal Inundation</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Coastal Inundation</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">Sea Level Rise 2050 &amp; 2100</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Sea Level Rise 2050 &amp; 2100</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">Historical Landslides</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Historical Landslides</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
             <div class="hazard-card">
-                <div class="hazard-card-title">Residential Heat Risk Index in Hobart</div>
+                <div class="hazard-card-top">
+                    <div class="hazard-card-title">Residential Heat Risk Index in Hobart</div>
+                    <span class="status-badge">CHECKING</span>
+                </div>
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
@@ -663,16 +798,18 @@ body {
     </div>
 
     <div class="section" id="guidanceSection" style="display: none;">
-        <h2>03 — RELEVANT HAZARD INFORMATION</h2>
+        <h2><span class="section-num">03</span> RELEVANT HAZARD INFORMATION</h2>
         <div id="guidanceList"></div>
     </div>
 
     <div class="section">
-        <h2>04 — PROPERTY LOCATION AND HAZARD MAP</h2>
+        <h2><span class="section-num">04</span> PROPERTY LOCATION AND HAZARD MAP</h2>
 
-        <div id="map"></div>
-
-        <img id="printMapImage" alt="Property hazard map">
+        <div class="map-frame">
+            <div id="map"></div>
+            <img id="printMapImage" alt="Property hazard map">
+            <div class="map-caption">Map view centered on selected LIST Cadastre parcel; active hazard layers shown in legend below.</div>
+        </div>
 
         <div id="legendBox" class="legend-box">
             <div class="legend-box-title">ACTIVE LAYER LEGEND</div>
@@ -912,6 +1049,35 @@ const hazardGuidance = {
 document.getElementById("pid").textContent = pid || "Not supplied";
 document.getElementById("address").textContent = address || "Not supplied";
 
+const generatedEl = document.getElementById("reportGenerated");
+if (generatedEl) {
+    const now = new Date();
+    generatedEl.textContent = "Generated: " + now.toLocaleDateString("en-AU", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+    });
+}
+
+function renderHazardIcon(key) {
+    if (key === "bf" || key === "fh") {
+        return `<svg class="hazard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.2-4.5 2.5-6 0 2 1.2 3 2.5 3 0-2.5-.5-5 0-7z"/></svg>`;
+    }
+    if (key === "er" || key === "inun" || key === "slr") {
+        return `<svg class="hazard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3.5-1.5 5 0"/><path d="M2 17c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3.5-1.5 5 0"/></svg>`;
+    }
+    if (key === "ls" || key === "df0" || key === "df12") {
+        return `<svg class="hazard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 18 7-11 4 6 3-4 4 9H3z"/></svg>`;
+    }
+    return `<svg class="hazard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+}
+
+function getBadgeLabel(item) {
+    if (item.flagged) return "INTERSECTING";
+    if (item.status === "Unavailable" || item.status === "Unable to assess") return "UNAVAILABLE";
+    return "NOT MAPPED";
+}
+
 function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, char => ({
         "&": "&amp;",
@@ -974,10 +1140,14 @@ function renderHazardCard(item) {
     const hasPct = item.flagged && Number.isFinite(item.coveragePct) && item.coveragePct > 0;
     const barWidth = hasPct ? clampPct(item.coveragePct) : 0;
     const guidanceId = "guidance-" + encodeURIComponent(item.key);
+    const badgeText = getBadgeLabel(item);
 
     return `
         <div class="hazard-card ${item.flagged ? "flagged" : ""}">
-            <div class="hazard-card-title">${escapeHTML(item.title)}</div>
+            <div class="hazard-card-top">
+                <div class="hazard-card-title">${renderHazardIcon(item.key)}<span>${escapeHTML(item.title)}</span></div>
+                <span class="status-badge ${item.flagged ? "flagged" : ""}">${badgeText}</span>
+            </div>
             <div class="hazard-card-status">${escapeHTML(item.status)}</div>
             <div class="hazard-card-detail">${escapeHTML(item.detail)}</div>
             ${item.coverageText ? `<div class="hazard-card-coverage">${escapeHTML(item.coverageText)}</div>` : ""}
@@ -1015,7 +1185,7 @@ function renderGuidanceItem(item, entry) {
 
     return `
         <div class="guidance-item" id="${guidanceId}">
-            <h3 class="guidance-item-title">${heading}</h3>
+            <h3 class="guidance-item-title">${renderHazardIcon(item.key)}<span>${heading}</span></h3>
             ${paragraphsHtml}
             ${bulletsHtml}
             ${linkHtml}
