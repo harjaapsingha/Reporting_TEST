@@ -565,6 +565,21 @@ body {
                 <div class="hazard-card-status">Evaluating...</div>
                 <div class="hazard-card-detail">Checking assessment</div>
             </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
+            <div class="hazard-card">
+                <div class="hazard-card-title">Residential Heat Risk Index in Hobart</div>
+                <div class="hazard-card-status">Evaluating...</div>
+                <div class="hazard-card-detail">Checking assessment</div>
+            </div>
         </div>
     </div>
 
@@ -605,7 +620,7 @@ body {
 <script>
 const REPORT_CONFIG = {
     portalUrl: "https://www.arcgis.com",
-    appId: "CFHX9iHIxbUaHh5w", // Paste AGOL Client ID here; never put Client Secret here
+    appId: "CFHX9iHIxbUaHh5w",
     webmapId: "11a64cb3eb6f449fbdbf76afb8560580"
 };
 
@@ -623,7 +638,10 @@ const urlHazards = {
     inunBands: (params.get("inunBands") || "").trim(),
     slr2050: (params.get("slr2050") || "").trim(),
     slr2100: (params.get("slr2100") || "").trim(),
-    ls: (params.get("ls") || "").trim()
+    ls: (params.get("ls") || "").trim(),
+    df0: (params.get("df0") || "").trim(),
+    df12: (params.get("df12") || "").trim(),
+    heat: (params.get("heat") || "").trim()
 };
 
 const HAZARD_CONFIGS = [
@@ -674,6 +692,30 @@ const HAZARD_CONFIGS = [
         fields: ["OBJECTID"],
         timeoutMs: 45000,
         timeoutFallbackText: "Mapped within historical landslide zone"
+    },
+    {
+        key: "df0",
+        layerName: "GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class",
+        title: "GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class",
+        fields: ["OBJECTID"],
+        timeoutMs: 12000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "df12",
+        layerName: "GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class",
+        title: "GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class",
+        fields: ["OBJECTID"],
+        timeoutMs: 12000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "heat",
+        layerName: "Residential Heat Risk Index in Hobart",
+        title: "Residential Heat Risk Index in Hobart",
+        fields: ["OBJECTID"],
+        timeoutMs: 12000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
     }
 ];
 
@@ -749,6 +791,42 @@ const hazardGuidance = {
         ],
         linkText: "Tasmanian State Emergency Service (SES)",
         linkUrl: "https://www.ses.tas.gov.au/"
+    },
+    df0: {
+        heading: "GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: This property intersects mapped rainfall-triggered debris flow hazard under SSP3-7.0 current climate (1 in 20 annual exceedance probability)."
+        ],
+        bullets: [
+            "Sample action: Keep overland flow paths, culverts, and stormwater drains clear of debris.",
+            "Sample action: Check hillside runoff and drainage before heavy rain events."
+        ],
+        linkText: "Resilient Hobart — City of Hobart",
+        linkUrl: "https://www.hobartcity.com.au/Services/Community-programs/Resilient-Hobart"
+    },
+    df12: {
+        heading: "GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: This property intersects projected rainfall-triggered debris flow hazard under SSP3-7.0 2100 climate conditions (1 in 20 annual exceedance probability)."
+        ],
+        bullets: [
+            "Sample action: Account for future rainfall intensity and slope drainage when planning renovations or site works.",
+            "Sample action: Consult relevant engineering or council guidance for long-term site resilience."
+        ],
+        linkText: "Resilient Hobart — City of Hobart",
+        linkUrl: "https://www.hobartcity.com.au/Services/Community-programs/Resilient-Hobart"
+    },
+    heat: {
+        heading: "Residential Heat Risk Index in Hobart — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: This property intersects the Residential Heat Risk Index in Hobart, indicating elevated heat exposure or vulnerability during hot weather and heatwaves."
+        ],
+        bullets: [
+            "Sample action: Improve shading, cross-ventilation, insulation, and cool indoor spaces ahead of hot spells.",
+            "Sample action: Check on household members and neighbours who are more sensitive to heat."
+        ],
+        linkText: "Resilient Hobart — City of Hobart",
+        linkUrl: "https://www.hobartcity.com.au/Services/Community-programs/Resilient-Hobart"
     }
 };
 
@@ -878,7 +956,9 @@ function updateGuidanceSection(assessments) {
 
 function hasArcadePayload(data) {
     return Boolean(
-        data.bf || data.fh || data.er || data.inun || data.slr2050 || data.slr2100 || data.ls
+        data.bf || data.fh || data.er || data.inun ||
+        data.slr2050 || data.slr2100 || data.ls ||
+        data.df0 || data.df12 || data.heat
     );
 }
 
@@ -891,6 +971,9 @@ function buildAssessmentsFromURL(data) {
     const slr2100Yes = isYes(data.slr2100);
     const slrYes     = slr2050Yes || slr2100Yes;
     const lsYes      = isYes(data.ls);
+    const df0Yes     = isYes(data.df0);
+    const df12Yes    = isYes(data.df12);
+    const heatYes    = isYes(data.heat);
 
     const erDetail = erYes
         ? (data.erBands && data.erBands.toLowerCase() !== "none" ? data.erBands : "Intersecting features")
@@ -960,6 +1043,36 @@ function buildAssessmentsFromURL(data) {
             coverageText: lsYes ? "Calculating parcel share..." : "",
             flagged: lsYes,
             visible: lsYes
+        },
+        {
+            key: "df0",
+            layerName: "GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class",
+            title: "GCC SSP3 7.0 Current Climate 1 in 20 Hazard Class",
+            status: df0Yes ? "Yes" : "No",
+            detail: df0Yes ? "Flagged in property assessment" : "No intersecting features",
+            coverageText: df0Yes ? "Calculating parcel share..." : "",
+            flagged: df0Yes,
+            visible: df0Yes
+        },
+        {
+            key: "df12",
+            layerName: "GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class",
+            title: "GCC SSP3 7.0 2100 Climate 1 in 20 Hazard Class",
+            status: df12Yes ? "Yes" : "No",
+            detail: df12Yes ? "Flagged in property assessment" : "No intersecting features",
+            coverageText: df12Yes ? "Calculating parcel share..." : "",
+            flagged: df12Yes,
+            visible: df12Yes
+        },
+        {
+            key: "heat",
+            layerName: "Residential Heat Risk Index in Hobart",
+            title: "Residential Heat Risk Index in Hobart",
+            status: heatYes ? "Yes" : "No",
+            detail: heatYes ? "Flagged in property assessment" : "No intersecting features",
+            coverageText: heatYes ? "Calculating parcel share..." : "",
+            flagged: heatYes,
+            visible: heatYes
         }
     ];
 }
