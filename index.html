@@ -418,7 +418,7 @@ body {
 @media print {
     @page {
         size: A4;
-        margin: 14mm 12mm 12mm 12mm;
+        margin: 10mm 10mm 10mm 10mm;
     }
 
     body {
@@ -431,7 +431,7 @@ body {
     .report {
         box-shadow: none;
         max-width: none;
-        padding: 10px;
+        padding: 0;
         margin: 0;
         border-radius: 0;
     }
@@ -451,18 +451,34 @@ body {
     #printMapImage {
         display: block !important;
         width: 100%;
-        height: 430px;
-        object-fit: contain;
+        height: auto;
+        max-height: 290px;
+        object-fit: cover;
+        border-radius: 6px;
     }
 
     .legend-box.visible {
         display: block !important;
+        margin-top: 8px;
+        padding: 8px 10px;
+        break-inside: avoid;
     }
 
-    .section,
+    .legend-box .esri-legend__service {
+        padding: 2px 0;
+    }
+
+    .legend-box .esri-legend__layer-table {
+        margin-bottom: 4px;
+    }
+
+    .section {
+        margin-top: 12px;
+        padding: 14px;
+    }
+
     .header,
     .hazard-card,
-    .legend-box,
     .footer {
         break-inside: avoid;
     }
