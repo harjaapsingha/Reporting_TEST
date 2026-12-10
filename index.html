@@ -22,6 +22,8 @@
     --border: #DCE6E9;
     --text: #263943;
     --muted: #71818A;
+    --btn-pink: #E91E63;
+    --btn-pink-hover: #C2185B;
 }
 
 body {
@@ -212,6 +214,68 @@ body {
     margin-top: 5px;
 }
 
+.guidance-item {
+    background: var(--alert-bg);
+    border-left: 4px solid var(--alert);
+    border-radius: 6px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+
+.guidance-item:last-child {
+    margin-bottom: 0;
+}
+
+.guidance-item-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--alert);
+    margin: 0 0 8px;
+    break-after: avoid;
+}
+
+.guidance-item p {
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text);
+    margin: 0 0 8px;
+}
+
+.guidance-item-subheading {
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--dark-blue);
+    margin: 10px 0 4px;
+    break-after: avoid;
+}
+
+.guidance-item ul {
+    margin: 4px 0 10px;
+    padding-left: 18px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text);
+}
+
+.guidance-item li {
+    margin-bottom: 4px;
+}
+
+.guidance-item-link {
+    margin-top: 8px;
+}
+
+.guidance-item a {
+    color: var(--blue);
+    font-weight: bold;
+    font-size: 12.5px;
+    text-decoration: underline;
+}
+
+.guidance-item a:hover {
+    color: var(--dark-blue);
+}
+
 .label {
     font-size: 11px;
     color: var(--muted);
@@ -231,14 +295,15 @@ body {
     padding: 14px 25px;
     border: none;
     border-radius: 6px;
-    background: var(--blue);
+    background: var(--btn-pink);
     color: white;
     font-size: 14px;
+    font-weight: bold;
     cursor: pointer;
 }
 
 .button:hover {
-    background: var(--dark-blue);
+    background: var(--btn-pink-hover);
 }
 
 .button:disabled {
@@ -300,6 +365,15 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: 20px;
+}
+
+.footer a {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.footer a:hover {
+    text-decoration: underline;
 }
 
 .footer-logo {
@@ -494,8 +568,13 @@ body {
         </div>
     </div>
 
+    <div class="section" id="guidanceSection" style="display: none;">
+        <h2>03 — RELEVANT HAZARD INFORMATION</h2>
+        <div id="guidanceList"></div>
+    </div>
+
     <div class="section">
-        <h2>03 — PROPERTY LOCATION AND HAZARD MAP</h2>
+        <h2>04 — PROPERTY LOCATION AND HAZARD MAP</h2>
 
         <div id="map"></div>
 
@@ -509,21 +588,27 @@ body {
 
     <div class="footer">
         <div>
-            SAFER HOBART | CITY OF HOBART PROPERTY INTELLIGENCE
+            SAFER HOBART | <a href="https://www.climatereadyhobart.com.au/" target="_blank" rel="noopener noreferrer">https://www.climatereadyhobart.com.au/</a>
             <br><br>
             This report is intended as an informational property assessment.
             Refer to original datasets and relevant authorities for verification.
         </div>
 
         <div class="footer-logo">
-            <img src="City%20of%20Hobart%20logo%20-%20Colour.png"
-                 alt="City of Hobart logo">
+            <img src="Climate%20Ready%20Hobart%20Logo.png"
+                 alt="Climate Ready Hobart logo">
         </div>
     </div>
 
 </div>
 
 <script>
+const REPORT_CONFIG = {
+    portalUrl: "https://www.arcgis.com",
+    appId: "CFHX9iHIxbUaHh5w", // Paste AGOL Client ID here; never put Client Secret here
+    webmapId: "11a64cb3eb6f449fbdbf76afb8560580"
+};
+
 const params = new URLSearchParams(window.location.search);
 
 const pid = (params.get("pid") || "").trim();
@@ -541,6 +626,132 @@ const urlHazards = {
     ls: (params.get("ls") || "").trim()
 };
 
+const HAZARD_CONFIGS = [
+    {
+        key: "bf",
+        layerName: "Bushfire Prone Area",
+        title: "Bushfire Prone Area",
+        fields: ["OBJECTID"],
+        timeoutMs: 8000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "fh",
+        layerName: "Fire History",
+        title: "Fire History",
+        fields: ["OBJECTID"],
+        timeoutMs: 8000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "er",
+        layerName: "Coastal Erosion Hazard Bands",
+        title: "Coastal Erosion",
+        fields: ["OBJECTID", "HAZARD_BAND"],
+        timeoutMs: 8000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "inun",
+        layerName: "Coastal Inundation Hazard Bands",
+        title: "Coastal Inundation",
+        fields: ["OBJECTID", "HAZARD_BAND"],
+        timeoutMs: 8000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "slr",
+        layerName: "Coastal Projected Sea Level Rise",
+        title: "Sea Level Rise 2050 & 2100",
+        fields: ["OBJECTID", "TR2050_RU", "TR2100_RU"],
+        timeoutMs: 8000,
+        timeoutFallbackText: "Intersecting (area calculation unavailable)"
+    },
+    {
+        key: "ls",
+        layerName: "History - Landslide Polygon",
+        title: "Historical Landslides",
+        fields: ["OBJECTID"],
+        timeoutMs: 45000,
+        timeoutFallbackText: "Mapped within historical landslide zone"
+    }
+];
+
+const hazardGuidance = {
+    bf: {
+        heading: "Bushfire Prone Area — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: This property intersects a mapped Bushfire Prone Area. Properties near bushfire-prone vegetation can face radiant heat, windborne embers, and smoke during high fire-danger days.",
+            "Sample paragraph 2: New buildings, extensions, or certain developments may require a Bushfire Hazard Management Plan and alignment with applicable building standards."
+        ],
+        bullets: [
+            "Sample action: Prepare and practice a household Bushfire Survival Plan.",
+            "Sample action: Clear dry leaves, bark, and debris from gutters, decks, and around buildings."
+        ],
+        linkText: "Tasmania Fire Service",
+        linkUrl: "https://www.fire.tas.gov.au/"
+    },
+    fh: {
+        heading: "Fire History — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: Historical fire records intersect or sit near this property, showing past fire activity in the local landscape."
+        ],
+        bullets: [
+            "Sample action: Monitor vegetation fuel loads and regrowth around the property.",
+            "Sample action: Check current local restrictions before conducting any burn-offs."
+        ],
+        linkText: "Tasmania Fire Service",
+        linkUrl: "https://www.fire.tas.gov.au/"
+    },
+    er: {
+        heading: "Coastal Erosion — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: Mapped coastal erosion hazard bands intersect this parcel, indicating areas potentially subject to shoreline movement or erosion over time."
+        ],
+        bullets: [
+            "Sample action: Check drainage outlets, retaining walls, and ground stability near coastal edges.",
+            "Sample action: Consider long-term coastal erosion projections early when planning works."
+        ],
+        linkText: "Resilient Hobart — City of Hobart",
+        linkUrl: "https://www.hobartcity.com.au/Services/Community-programs/Resilient-Hobart"
+    },
+    inun: {
+        heading: "Coastal Inundation — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: Mapped coastal inundation hazard bands intersect this property, reflecting potential water coverage during elevated sea levels or storm surge."
+        ],
+        bullets: [
+            "Sample action: Identify low-lying areas, sub-floors, and access routes affected during severe coastal events.",
+            "Sample action: Plan how to protect important equipment, vehicles, or items ahead of warnings."
+        ],
+        linkText: "Tasmanian State Emergency Service (SES)",
+        linkUrl: "https://www.ses.tas.gov.au/"
+    },
+    slr: {
+        heading: "Sea Level Rise 2050 & 2100 — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: Projected sea level rise mapping (2050 and/or 2100) intersects this parcel, highlighting long-term shifts in high-water and storm-tide reach."
+        ],
+        bullets: [
+            "Sample action: Factor multi-decade sea level projections into long-term maintenance and property upgrades."
+        ],
+        linkText: "Resilient Hobart — City of Hobart",
+        linkUrl: "https://www.hobartcity.com.au/Services/Community-programs/Resilient-Hobart"
+    },
+    ls: {
+        heading: "Historical Landslides — Sample Information",
+        paragraphs: [
+            "Sample paragraph 1: Historical landslide mapping intersects or borders this property, indicating past slope movement or instability in the area."
+        ],
+        bullets: [
+            "Sample action: Watch for signs of ground movement, cracking, or changes in surface water or seepage.",
+            "Sample action: Avoid unapproved earthworks or concentrating runoff onto sloping ground."
+        ],
+        linkText: "Tasmanian State Emergency Service (SES)",
+        linkUrl: "https://www.ses.tas.gov.au/"
+    }
+};
+
 document.getElementById("pid").textContent = pid || "Not supplied";
 document.getElementById("address").textContent = address || "Not supplied";
 
@@ -552,6 +763,18 @@ function escapeHTML(value) {
         '"': "&quot;",
         "'": "&#39;"
     })[char]);
+}
+
+function sanitizeUrl(url) {
+    const trimmed = String(url || "").trim();
+    if (/^https?:\/\//i.test(trimmed)) {
+        return trimmed;
+    }
+    return "";
+}
+
+function isYes(val) {
+    return String(val || "").trim().toLowerCase() === "yes";
 }
 
 function withTimeout(promise, ms, label) {
@@ -582,21 +805,75 @@ function formatPercentage(pct) {
     if (pct < 0.1) {
         return "<0.1%";
     }
-    if (pct > 100) {
-        pct = 100;
-    }
-    return pct.toFixed(1) + "%";
+    return Math.min(pct, 100).toFixed(1) + "%";
 }
 
-function renderHazardCard(title, status, detail, flagged, coverageText) {
+function renderHazardCard(item) {
     return `
-        <div class="hazard-card ${flagged ? "flagged" : ""}">
-            <div class="hazard-card-title">${escapeHTML(title)}</div>
-            <div class="hazard-card-status">${escapeHTML(status)}</div>
-            <div class="hazard-card-detail">${escapeHTML(detail)}</div>
-            ${coverageText ? `<div class="hazard-card-coverage">${escapeHTML(coverageText)}</div>` : ""}
+        <div class="hazard-card ${item.flagged ? "flagged" : ""}">
+            <div class="hazard-card-title">${escapeHTML(item.title)}</div>
+            <div class="hazard-card-status">${escapeHTML(item.status)}</div>
+            <div class="hazard-card-detail">${escapeHTML(item.detail)}</div>
+            ${item.coverageText ? `<div class="hazard-card-coverage">${escapeHTML(item.coverageText)}</div>` : ""}
         </div>
     `;
+}
+
+function renderGuidanceItem(entry) {
+    const heading = escapeHTML(entry.heading || entry.title || "Hazard Information");
+
+    const paragraphsHtml = Array.isArray(entry.paragraphs)
+        ? entry.paragraphs.map(p => `<p>${escapeHTML(p)}</p>`).join("")
+        : "";
+
+    const bulletsHtml = Array.isArray(entry.bullets) && entry.bullets.length > 0
+        ? `
+            <div class="guidance-item-subheading">Key Things to Consider</div>
+            <ul>
+                ${entry.bullets.map(b => `<li>${escapeHTML(b)}</li>`).join("")}
+            </ul>
+        `
+        : "";
+
+    const safeUrl = sanitizeUrl(entry.linkUrl);
+    const linkHtml = safeUrl
+        ? `
+            <div class="guidance-item-link">
+                <a href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(entry.linkText || safeUrl)}</a>
+            </div>
+        `
+        : "";
+
+    return `
+        <div class="guidance-item">
+            <h3 class="guidance-item-title">${heading}</h3>
+            ${paragraphsHtml}
+            ${bulletsHtml}
+            ${linkHtml}
+        </div>
+    `;
+}
+
+function updateGuidanceSection(assessments) {
+    const section = document.getElementById("guidanceSection");
+    const list = document.getElementById("guidanceList");
+
+    const flaggedEntries = [];
+    for (const item of assessments) {
+        if (!item.flagged) continue;
+        const entry = hazardGuidance[item.key] || hazardGuidance[item.title];
+        if (entry) {
+            flaggedEntries.push(entry);
+        }
+    }
+
+    if (flaggedEntries.length > 0) {
+        list.innerHTML = flaggedEntries.map(renderGuidanceItem).join("");
+        section.style.display = "";
+    } else {
+        list.innerHTML = "";
+        section.style.display = "none";
+    }
 }
 
 function hasArcadePayload(data) {
@@ -606,14 +883,14 @@ function hasArcadePayload(data) {
 }
 
 function buildAssessmentsFromURL(data) {
-    const bfYes = data.bf.toLowerCase() === "yes";
-    const fhYes = data.fh.toLowerCase() === "yes";
-    const erYes = data.er.toLowerCase() === "yes";
-    const inunYes = data.inun.toLowerCase() === "yes";
-    const slr2050Yes = data.slr2050.toLowerCase() === "yes";
-    const slr2100Yes = data.slr2100.toLowerCase() === "yes";
-    const slrYes = slr2050Yes || slr2100Yes;
-    const lsYes = data.ls.toLowerCase() === "yes";
+    const bfYes      = isYes(data.bf);
+    const fhYes      = isYes(data.fh);
+    const erYes      = isYes(data.er);
+    const inunYes    = isYes(data.inun);
+    const slr2050Yes = isYes(data.slr2050);
+    const slr2100Yes = isYes(data.slr2100);
+    const slrYes     = slr2050Yes || slr2100Yes;
+    const lsYes      = isYes(data.ls);
 
     const erDetail = erYes
         ? (data.erBands && data.erBands.toLowerCase() !== "none" ? data.erBands : "Intersecting features")
@@ -628,8 +905,8 @@ function buildAssessmentsFromURL(data) {
             key: "bf",
             layerName: "Bushfire Prone Area",
             title: "Bushfire Prone Area",
-            status: data.bf ? (bfYes ? "Yes" : "No") : "Not supplied",
-            detail: data.bf ? (bfYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            status: bfYes ? "Yes" : "No",
+            detail: bfYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: bfYes ? "Calculating parcel share..." : "",
             flagged: bfYes,
             visible: bfYes
@@ -638,8 +915,8 @@ function buildAssessmentsFromURL(data) {
             key: "fh",
             layerName: "Fire History",
             title: "Fire History",
-            status: data.fh ? (fhYes ? "Yes" : "No") : "Not supplied",
-            detail: data.fh ? (fhYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            status: fhYes ? "Yes" : "No",
+            detail: fhYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: fhYes ? "Calculating parcel share..." : "",
             flagged: fhYes,
             visible: fhYes
@@ -648,8 +925,8 @@ function buildAssessmentsFromURL(data) {
             key: "er",
             layerName: "Coastal Erosion Hazard Bands",
             title: "Coastal Erosion",
-            status: data.er ? (erYes ? "Yes" : "No") : "Not supplied",
-            detail: data.er ? erDetail : "Not supplied in URL",
+            status: erYes ? "Yes" : "No",
+            detail: erDetail,
             coverageText: erYes ? "Calculating parcel share..." : "",
             flagged: erYes,
             visible: erYes
@@ -658,8 +935,8 @@ function buildAssessmentsFromURL(data) {
             key: "inun",
             layerName: "Coastal Inundation Hazard Bands",
             title: "Coastal Inundation",
-            status: data.inun ? (inunYes ? "Yes" : "No") : "Not supplied",
-            detail: data.inun ? inunDetail : "Not supplied in URL",
+            status: inunYes ? "Yes" : "No",
+            detail: inunDetail,
             coverageText: inunYes ? "Calculating parcel share..." : "",
             flagged: inunYes,
             visible: inunYes
@@ -668,10 +945,8 @@ function buildAssessmentsFromURL(data) {
             key: "slr",
             layerName: "Coastal Projected Sea Level Rise",
             title: "Sea Level Rise 2050 & 2100",
-            status: (data.slr2050 || data.slr2100) ? (slrYes ? "Yes" : "No") : "Not supplied",
-            detail:
-                "2050: " + (data.slr2050 ? (slr2050Yes ? "Yes" : "No") : "N/A") +
-                " | 2100: " + (data.slr2100 ? (slr2100Yes ? "Yes" : "No") : "N/A"),
+            status: slrYes ? "Yes" : "No",
+            detail: "2050: " + (slr2050Yes ? "Yes" : "No") + " | 2100: " + (slr2100Yes ? "Yes" : "No"),
             coverageText: slrYes ? "Calculating parcel share..." : "",
             flagged: slrYes,
             visible: slrYes
@@ -680,8 +955,8 @@ function buildAssessmentsFromURL(data) {
             key: "ls",
             layerName: "History - Landslide Polygon",
             title: "Historical Landslides",
-            status: data.ls ? (lsYes ? "Yes" : "No") : "Not supplied",
-            detail: data.ls ? (lsYes ? "Flagged in report link" : "No intersecting features") : "Not supplied in URL",
+            status: lsYes ? "Yes" : "No",
+            detail: lsYes ? "Flagged in property assessment" : "No intersecting features",
             coverageText: lsYes ? "Calculating parcel share..." : "",
             flagged: lsYes,
             visible: lsYes
@@ -693,36 +968,21 @@ function renderSummaryAndCards(assessments) {
     const grid = document.getElementById("hazardGrid");
     const banner = document.getElementById("summaryBanner");
 
-    let flaggedCount = 0;
-    const cards = [];
-
-    for (const assessment of assessments) {
-        if (assessment.flagged) {
-            flaggedCount++;
-        }
-        cards.push(
-            renderHazardCard(
-                assessment.title,
-                assessment.status,
-                assessment.detail,
-                assessment.flagged,
-                assessment.coverageText
-            )
-        );
-    }
-
-    grid.innerHTML = cards.join("");
+    const flaggedCount = assessments.filter(item => item.flagged).length;
+    grid.innerHTML = assessments.map(renderHazardCard).join("");
     banner.innerHTML =
         "<strong>" + flaggedCount + "</strong> hazard categories " +
         "identified as intersecting the selected property.";
 
+    updateGuidanceSection(assessments);
     return flaggedCount;
 }
 
 function toggleLegendBox(show) {
     const legendBox = document.getElementById("legendBox");
-    if (!legendBox) return;
-    legendBox.classList.toggle("visible", Boolean(show));
+    if (legendBox) {
+        legendBox.classList.toggle("visible", Boolean(show));
+    }
 }
 
 require([
@@ -731,14 +991,26 @@ require([
     "esri/layers/GraphicsLayer",
     "esri/Graphic",
     "esri/widgets/Legend",
-    "esri/geometry/geometryEngine"
-], function(WebMap, MapView, GraphicsLayer, Graphic, Legend, geometryEngine) {
-
-    const WEBMAP_ID = "11a64cb3eb6f449fbdbf76afb8560580";
+    "esri/geometry/geometryEngine",
+    "esri/identity/OAuthInfo",
+    "esri/identity/IdentityManager"
+], function(
+    WebMap, MapView, GraphicsLayer, Graphic, Legend, geometryEngine,
+    OAuthInfo, IdentityManager
+) {
+    if (REPORT_CONFIG.appId && REPORT_CONFIG.appId !== "YOUR_CLIENT_ID") {
+        const oAuthInfo = new OAuthInfo({
+            appId: REPORT_CONFIG.appId,
+            portalUrl: REPORT_CONFIG.portalUrl,
+            popup: false
+        });
+        IdentityManager.registerOAuthInfos([oAuthInfo]);
+    }
 
     const webmap = new WebMap({
         portalItem: {
-            id: WEBMAP_ID
+            id: REPORT_CONFIG.webmapId,
+            portal: { url: REPORT_CONFIG.portalUrl }
         }
     });
 
@@ -751,20 +1023,11 @@ require([
         map: webmap
     });
 
-    const legend = new Legend({
+    new Legend({
         view: view,
         container: "legendContainer",
         respectLayerVisibility: true
     });
-
-    const hazardNames = [
-        "Bushfire Prone Area",
-        "Fire History",
-        "Coastal Erosion Hazard Bands",
-        "Coastal Inundation Hazard Bands",
-        "Coastal Projected Sea Level Rise",
-        "History - Landslide Polygon"
-    ];
 
     function findLayer(layerName) {
         const target = String(layerName || "").trim().toLowerCase();
@@ -787,8 +1050,8 @@ require([
     }
 
     function applyLayerVisibilityFromAssessments(assessments) {
-        for (const name of hazardNames) {
-            const layer = findLayer(name);
+        for (const cfg of HAZARD_CONFIGS) {
+            const layer = findLayer(cfg.layerName);
             if (layer) {
                 layer.visible = false;
             }
@@ -796,7 +1059,7 @@ require([
 
         let anyVisible = false;
         for (const assessment of assessments) {
-            const layer = findLayer(assessment.layerName || assessment.title);
+            const layer = findLayer(assessment.layerName);
             if (layer) {
                 layer.visible = Boolean(assessment.visible);
                 if (layer.visible) {
@@ -812,7 +1075,7 @@ require([
         highlightLayer.removeAll();
         if (!geometry) return;
 
-        const graphic = new Graphic({
+        highlightLayer.add(new Graphic({
             geometry: geometry,
             symbol: {
                 type: "simple-fill",
@@ -823,9 +1086,7 @@ require([
                     width: 2.5
                 }
             }
-        });
-
-        highlightLayer.add(graphic);
+        }));
     }
 
     function stripZM(geometry) {
@@ -860,60 +1121,51 @@ require([
         }
     }
 
-    function getLayerTimeoutMs(layer) {
-        const title = String((layer && layer.title) || "").trim().toLowerCase();
-        return title === "history - landslide polygon" ? 20000 : 8000;
-    }
-
-    async function queryIntersectingFeatures(layer, geometry, fields, returnGeometry) {
-        if (!layer) {
+    async function queryIntersectingFeatures(layer, geometry, fields, returnGeometry, timeoutMs) {
+        if (!layer || typeof layer.createQuery !== "function" || typeof layer.queryFeatures !== "function") {
             return [];
         }
 
-        const timeoutMs = getLayerTimeoutMs(layer);
+        const limitMs = timeoutMs || 8000;
 
         if (typeof layer.load === "function") {
-            await withTimeout(layer.load(), timeoutMs, layer.title + " load");
+            await withTimeout(layer.load(), limitMs, layer.title + " load");
         }
 
         const cleanGeometry = stripZM(geometry);
+        const maxFeatures = returnGeometry ? 50 : 200;
 
-        if (typeof layer.createQuery === "function" && typeof layer.queryFeatures === "function") {
+        function buildQuery(searchGeom) {
             const query = layer.createQuery();
-            query.geometry = cleanGeometry;
+            query.geometry = searchGeom;
             query.inSpatialReference = cleanGeometry.spatialReference;
+            query.outSpatialReference = cleanGeometry.spatialReference;
             query.spatialRelationship = "intersects";
             query.returnGeometry = Boolean(returnGeometry);
-            query.outFields = fields || ["OBJECTID"];
-            query.num = 200;
-
-            try {
-                const result = await withTimeout(
-                    layer.queryFeatures(query),
-                    timeoutMs,
-                    layer.title + " query"
-                );
-                return result.features || [];
-            } catch (layerQueryErr) {
-                if (!cleanGeometry.extent) return [];
-                const extentQuery = layer.createQuery();
-                extentQuery.geometry = cleanGeometry.extent;
-                extentQuery.inSpatialReference = cleanGeometry.spatialReference;
-                extentQuery.spatialRelationship = "intersects";
-                extentQuery.returnGeometry = Boolean(returnGeometry);
-                extentQuery.outFields = fields || ["OBJECTID"];
-                extentQuery.num = 200;
-
-                const extentResult = await withTimeout(
-                    layer.queryFeatures(extentQuery),
-                    timeoutMs,
-                    layer.title + " extent query"
-                );
-                return extentResult.features || [];
+            if (returnGeometry) {
+                query.maxAllowableOffset = 0.5;
             }
+            query.outFields = fields || ["OBJECTID"];
+            query.num = maxFeatures;
+            return query;
         }
 
-        return [];
+        try {
+            const result = await withTimeout(
+                layer.queryFeatures(buildQuery(cleanGeometry)),
+                limitMs,
+                layer.title + " query"
+            );
+            return result.features || [];
+        } catch (layerQueryErr) {
+            if (!cleanGeometry.extent) return [];
+            const extentResult = await withTimeout(
+                layer.queryFeatures(buildQuery(cleanGeometry.extent)),
+                limitMs,
+                layer.title + " extent query"
+            );
+            return extentResult.features || [];
+        }
     }
 
     function computeOverlayShare(parcelGeometry, parcelAreaSqM, features) {
@@ -923,7 +1175,7 @@ require([
 
         const cleanParcel = stripZM(parcelGeometry);
         const rawGeometries = features
-            .slice(0, 100)
+            .slice(0, 50)
             .map(f => stripZM(f.geometry))
             .filter(g => g && g.rings && g.rings.length);
 
@@ -991,7 +1243,8 @@ require([
         for (const item of assessments) {
             if (!item.flagged) continue;
 
-            const layer = findLayer(item.layerName || item.title);
+            const cfg = HAZARD_CONFIGS.find(c => c.key === item.key);
+            const layer = findLayer(item.layerName);
             if (!layer) {
                 item.coverageText = "Layer unavailable for area calculation";
                 continue;
@@ -1002,16 +1255,19 @@ require([
                     layer,
                     parcelGeometry,
                     ["OBJECTID"],
-                    true
+                    true,
+                    cfg ? cfg.timeoutMs : 8000
                 );
 
                 const share = computeOverlayShare(parcelGeometry, parcelAreaSqM, features);
                 item.coverageText = share
                     ? share.text
-                    : "Intersecting (polygon geometry not returned)";
+                    : (cfg && cfg.timeoutFallbackText ? cfg.timeoutFallbackText : "Intersecting (polygon geometry not returned)");
             } catch (err) {
                 console.warn("Coverage calculation skipped for " + item.title, err);
-                item.coverageText = "Intersecting (area calculation timed out or unavailable)";
+                item.coverageText = cfg && cfg.timeoutFallbackText
+                    ? cfg.timeoutFallbackText
+                    : "Intersecting (area calculation unavailable)";
             }
         }
 
@@ -1020,33 +1276,22 @@ require([
 
     function uniqueValues(features, field) {
         const values = [];
-
         for (const feature of features) {
-            const value = String(
-                feature.attributes[field] || ""
-            ).trim();
-
-            if (
-                value &&
-                !values.some(
-                    existing => existing.toLowerCase() === value.toLowerCase()
-                )
-            ) {
+            const value = String(feature.attributes[field] || "").trim();
+            if (value && !values.some(existing => existing.toLowerCase() === value.toLowerCase())) {
                 values.push(value);
             }
         }
-
         return values;
     }
 
     async function runSpatialAssessment(geometry, parcelAreaSqM) {
         const grid = document.getElementById("hazardGrid");
         const banner = document.getElementById("summaryBanner");
-
         const assessments = [];
 
-        for (const name of hazardNames) {
-            const layer = findLayer(name);
+        for (const cfg of HAZARD_CONFIGS) {
+            const layer = findLayer(cfg.layerName);
             if (layer) {
                 layer.visible = false;
             }
@@ -1055,19 +1300,21 @@ require([
         if (!geometry) {
             banner.textContent = "Property geometry could not be located.";
             grid.innerHTML = "";
+            updateGuidanceSection([]);
             toggleLegendBox(false);
             return;
         }
 
         highlightProperty(geometry);
 
-        for (const name of hazardNames) {
-            const layer = findLayer(name);
+        for (const cfg of HAZARD_CONFIGS) {
+            const layer = findLayer(cfg.layerName);
 
             if (!layer) {
                 assessments.push({
-                    layerName: name,
-                    title: name,
+                    key: cfg.key,
+                    layerName: cfg.layerName,
+                    title: cfg.title,
                     status: "Unavailable",
                     detail: "Layer not found in Web Map",
                     coverageText: "",
@@ -1078,107 +1325,26 @@ require([
             }
 
             try {
-                let fields = ["OBJECTID"];
+                const features = await queryIntersectingFeatures(
+                    layer,
+                    geometry,
+                    cfg.fields,
+                    true,
+                    cfg.timeoutMs
+                );
 
-                if (
-                    name === "Coastal Erosion Hazard Bands" ||
-                    name === "Coastal Inundation Hazard Bands"
-                ) {
-                    fields = ["OBJECTID", "HAZARD_BAND"];
-                }
-
-                if (name === "Coastal Projected Sea Level Rise") {
-                    fields = [
-                        "OBJECTID",
-                        "TR2050_RU",
-                        "TR2100_RU"
-                    ];
-                }
-
-                const features = await queryIntersectingFeatures(layer, geometry, fields, true);
-                const intersects = features.length > 0;
-
-                if (name === "Bushfire Prone Area") {
-                    layer.visible = intersects;
-                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
-                    assessments.push({
-                        layerName: name,
-                        title: name,
-                        status: intersects ? "Yes" : "No",
-                        detail: intersects
-                            ? features.length + " intersecting features"
-                            : "No intersecting features",
-                        coverageText: share ? share.text : "",
-                        flagged: intersects,
-                        visible: intersects
-                    });
-                } else if (name === "Fire History") {
-                    layer.visible = intersects;
-                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
-                    assessments.push({
-                        layerName: name,
-                        title: name,
-                        status: intersects ? "Yes" : "No",
-                        detail: intersects
-                            ? features.length + " intersecting features"
-                            : "No intersecting features",
-                        coverageText: share ? share.text : "",
-                        flagged: intersects,
-                        visible: intersects
-                    });
-                } else if (name === "Coastal Erosion Hazard Bands") {
-                    layer.visible = intersects;
-                    const bands = uniqueValues(features, "HAZARD_BAND");
-                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
-                    assessments.push({
-                        layerName: name,
-                        title: name,
-                        status: intersects ? "Yes" : "No",
-                        detail: intersects
-                            ? bands.join(", ")
-                            : "No mapped classifications",
-                        coverageText: share ? share.text : "",
-                        flagged: intersects,
-                        visible: intersects
-                    });
-                } else if (name === "Coastal Inundation Hazard Bands") {
-                    layer.visible = intersects;
-                    const bands = uniqueValues(features, "HAZARD_BAND");
-                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
-                    assessments.push({
-                        layerName: name,
-                        title: name,
-                        status: intersects ? "Yes" : "No",
-                        detail: intersects
-                            ? bands.join(", ")
-                            : "No mapped classifications",
-                        coverageText: share ? share.text : "",
-                        flagged: intersects,
-                        visible: intersects
-                    });
-                } else if (name === "Coastal Projected Sea Level Rise") {
+                if (cfg.key === "slr") {
                     let has2050 = false;
                     let has2100 = false;
                     const activeSlrFeatures = [];
 
                     for (const feature of features) {
-                        const value2050 = String(
-                            feature.attributes.TR2050_RU || ""
-                        ).trim();
+                        const val2050 = String(feature.attributes.TR2050_RU || "").trim();
+                        const val2100 = String(feature.attributes.TR2100_RU || "").trim();
 
-                        const value2100 = String(
-                            feature.attributes.TR2100_RU || ""
-                        ).trim();
-
-                        if (value2050 === "2050") {
-                            has2050 = true;
-                        }
-
-                        if (value2100 === "2100") {
-                            has2100 = true;
-                        }
-
-                        if (value2050 === "2050" || value2100 === "2100") {
+                        if (val2050 === "2050") has2050 = true;
+                        if (val2100 === "2100") has2100 = true;
+                        if (val2050 === "2050" || val2100 === "2100") {
                             activeSlrFeatures.push(feature);
                         }
                     }
@@ -1190,36 +1356,61 @@ require([
                         : null;
 
                     assessments.push({
-                        layerName: name,
-                        title: name,
+                        key: cfg.key,
+                        layerName: cfg.layerName,
+                        title: cfg.title,
                         status: slrIntersects ? "Yes" : "No",
-                        detail:
-                            "2050: " + (has2050 ? "Yes" : "No") +
-                            " | 2100: " + (has2100 ? "Yes" : "No"),
-                        coverageText: share ? share.text : "",
+                        detail: "2050: " + (has2050 ? "Yes" : "No") + " | 2100: " + (has2100 ? "Yes" : "No"),
+                        coverageText: share ? share.text : (slrIntersects ? cfg.timeoutFallbackText : ""),
                         flagged: slrIntersects,
                         visible: slrIntersects
                     });
-                } else if (name === "History - Landslide Polygon") {
+                } else if (cfg.key === "er" || cfg.key === "inun") {
+                    const intersects = features.length > 0;
                     layer.visible = intersects;
-                    const share = intersects ? computeOverlayShare(geometry, parcelAreaSqM, features) : null;
+                    const bands = uniqueValues(features, "HAZARD_BAND");
+                    const share = intersects
+                        ? computeOverlayShare(geometry, parcelAreaSqM, features)
+                        : null;
+
                     assessments.push({
-                        layerName: name,
-                        title: "Historical Landslides",
+                        key: cfg.key,
+                        layerName: cfg.layerName,
+                        title: cfg.title,
+                        status: intersects ? "Yes" : "No",
+                        detail: intersects
+                            ? (bands.length ? bands.join(", ") : features.length + " intersecting features")
+                            : "No mapped classifications",
+                        coverageText: share ? share.text : (intersects ? cfg.timeoutFallbackText : ""),
+                        flagged: intersects,
+                        visible: intersects
+                    });
+                } else {
+                    const intersects = features.length > 0;
+                    layer.visible = intersects;
+                    const share = intersects
+                        ? computeOverlayShare(geometry, parcelAreaSqM, features)
+                        : null;
+
+                    assessments.push({
+                        key: cfg.key,
+                        layerName: cfg.layerName,
+                        title: cfg.title,
                         status: intersects ? "Yes" : "No",
                         detail: intersects
                             ? features.length + " intersecting features"
                             : "No intersecting features",
-                        coverageText: share ? share.text : "",
+                        coverageText: share ? share.text : (intersects ? cfg.timeoutFallbackText : ""),
                         flagged: intersects,
                         visible: intersects
                     });
                 }
             } catch (error) {
-                console.error("Assessment error for " + name, error);
+                console.warn("Assessment warning for " + cfg.title, error);
                 assessments.push({
-                    layerName: name,
-                    title: name,
+                    key: cfg.key,
+                    layerName: cfg.layerName,
+                    title: cfg.title,
                     status: "Unable to assess",
                     detail: error && error.message ? error.message : "Check layer access or service configuration",
                     coverageText: "",
@@ -1230,20 +1421,50 @@ require([
         }
 
         renderSummaryAndCards(assessments);
-        toggleLegendBox(assessments.some(item => item.visible));
+        toggleLegendBox(assessments.some(a => a.visible));
+
+        await view.when();
+        await view.goTo({
+            target: geometry,
+            padding: {
+                top: 55,
+                bottom: 55,
+                left: 55,
+                right: 55
+            }
+        });
     }
 
-    async function findPropertyGeometry(cadastreLayer) {
+    async function findProperty() {
+        const banner = document.getElementById("summaryBanner");
+        const areaEl = document.getElementById("parcelArea");
+        updateGuidanceSection([]);
+        toggleLegendBox(false);
+
         if (!pid && !address) {
-            return null;
+            areaEl.textContent = "Not available";
+            banner.textContent = "No property PID or address was supplied.";
+            return;
         }
 
-        await withTimeout(cadastreLayer.load(), 8000, "Cadastre load");
+        await webmap.load();
+        configureLegendLayers();
+
+        if (!webmap.layers.includes(highlightLayer)) {
+            webmap.add(highlightLayer);
+        }
+
+        const cadastreLayer = findCadastre();
+        if (!cadastreLayer) {
+            throw new Error("LIST Cadastre layer could not be found in Web Map.");
+        }
+
+        await cadastreLayer.load();
 
         const query = cadastreLayer.createQuery();
         query.returnGeometry = true;
-        query.outFields = ["PID", "PROPERTY_ADDRESS"];
-        query.num = 5;
+        query.outFields = ["*"];
+        query.num = 10;
 
         if (pid) {
             query.where = "PID = '" + pid.replace(/'/g, "''") + "'";
@@ -1251,88 +1472,30 @@ require([
             query.where = "PROPERTY_ADDRESS = '" + address.replace(/'/g, "''") + "'";
         }
 
-        const results = await withTimeout(
-            cadastreLayer.queryFeatures(query),
-            8000,
-            "Cadastre query"
-        );
-        return results.features.length ? results.features[0].geometry : null;
-    }
+        const results = await cadastreLayer.queryFeatures(query);
 
-    async function initReport() {
-        const banner = document.getElementById("summaryBanner");
-        const parcelAreaEl = document.getElementById("parcelArea");
-        const useURLPayload = hasArcadePayload(urlHazards);
+        if (!results.features.length) {
+            areaEl.textContent = "Not available";
+            banner.textContent = "Property not found in LIST Cadastre.";
+            document.getElementById("hazardGrid").innerHTML = "";
+            return;
+        }
 
-        if (useURLPayload) {
+        const property = results.features[0];
+        const parcelGeometry = property.geometry;
+        const parcelAreaSqM = computeAreaSqMeters(parcelGeometry);
+        areaEl.textContent = parcelAreaSqM > 0 ? formatArea(parcelAreaSqM) : "Not available";
+
+        highlightProperty(parcelGeometry);
+
+        if (hasArcadePayload(urlHazards)) {
             const urlAssessments = buildAssessmentsFromURL(urlHazards);
             renderSummaryAndCards(urlAssessments);
-        }
-
-        await withTimeout(webmap.load(), 12000, "WebMap load");
-
-        if (!webmap.layers.includes(highlightLayer)) {
-            webmap.add(highlightLayer);
-        }
-
-        configureLegendLayers();
-
-        const cadastreLayer = findCadastre();
-        let geometry = null;
-        let parcelAreaSqM = 0;
-
-        if (cadastreLayer) {
-            try {
-                geometry = await findPropertyGeometry(cadastreLayer);
-            } catch (cadErr) {
-                console.warn("Cadastre lookup issue:", cadErr);
-            }
-        }
-
-        if (geometry) {
-            highlightProperty(geometry);
-            parcelAreaSqM = computeAreaSqMeters(geometry);
-            parcelAreaEl.textContent = parcelAreaSqM > 0
-                ? formatArea(parcelAreaSqM)
-                : "Unable to calculate";
-        } else {
-            parcelAreaEl.textContent = (pid || address) ? "Parcel not found" : "Not supplied";
-        }
-
-        let urlAssessments = null;
-        if (useURLPayload) {
-            urlAssessments = buildAssessmentsFromURL(urlHazards);
             applyLayerVisibilityFromAssessments(urlAssessments);
 
-            if (!geometry && (pid || address)) {
-                banner.innerHTML += " (Property parcel geometry not found in LIST Cadastre for map zoom.)";
-            }
-        } else {
-            if (!pid && !address) {
-                banner.textContent = "No property PID or address was supplied.";
-                toggleLegendBox(false);
-                return;
-            }
-
-            if (!cadastreLayer) {
-                throw new Error("LIST Cadastre layer could not be found in Web Map.");
-            }
-
-            if (!geometry) {
-                banner.textContent = "Property not found in LIST Cadastre.";
-                document.getElementById("hazardGrid").innerHTML = "";
-                toggleLegendBox(false);
-                return;
-            }
-
-            await runSpatialAssessment(geometry, parcelAreaSqM);
-        }
-
-        await view.when();
-
-        if (geometry) {
+            await view.when();
             await view.goTo({
-                target: geometry,
+                target: parcelGeometry,
                 padding: {
                     top: 55,
                     bottom: 55,
@@ -1340,16 +1503,16 @@ require([
                     right: 55
                 }
             });
-        }
 
-        if (useURLPayload && urlAssessments) {
-            await enrichAssessmentsWithCoverage(urlAssessments, geometry, parcelAreaSqM);
+            await enrichAssessmentsWithCoverage(urlAssessments, parcelGeometry, parcelAreaSqM);
+        } else {
+            await runSpatialAssessment(parcelGeometry, parcelAreaSqM);
         }
     }
 
     const mapReady = (async function() {
         await view.when();
-        await initReport();
+        await findProperty();
     })().catch(error => {
         console.error("Report initialisation error:", error);
         document.getElementById("summaryBanner").textContent =
